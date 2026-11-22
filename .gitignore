@@ -11,3 +11,6 @@ src/content/**/ignore/*
 src/content/**/ignore/
 src/content/**/garbage/*
 src/content/**/garbage/
+
+# videos/ is its own repo (KidCoderT/blog-videos)
+videos/
