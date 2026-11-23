@@ -1,0 +1,430 @@
+---
+// Ringo, the blog's pet: a mint ring with eyes. Watches the cursor, blinks, has moods.
+// Drag him anywhere; press him for a ring menu (stay / follow, trick, hide).
+// Settings (show, follow, home spot) live in localStorage, position in sessionStorage so he carries across pages.
+---
+
+<div id="ringo-menu" popover class="ringo-menu">
+  <label><input type="checkbox" id="ringo-on" /> Show Ringo</label>
+  <label><input type="checkbox" id="ringo-follow" /> Follow the cursor</label>
+</div>
+
+<div id="ringo" class="ringo" data-mood="plain" hidden aria-hidden="true">
+  <svg viewBox="-50 -50 100 100">
+    <ellipse class="r-shadow" cx="3" cy="44" rx="32" ry="6"></ellipse>
+    <g class="r-body">
+      <circle r="38" class="r-ring"></circle>
+      <g class="r-eyes">
+        <ellipse class="r-eye" cx="-9.5" cy="-2.5" rx="3.6" ry="6.2"></ellipse>
+        <ellipse class="r-eye" cx="9.5" cy="-2.5" rx="3.6" ry="6.2"></ellipse>
+      </g>
+      <path class="r-mouth m-plain" d="M-7 13 Q0 17.5 7 13"></path>
+      <path class="r-mouth m-happy" d="M-9 12 Q0 19 9 12"></path>
+      <path class="r-mouth m-lost" d="M-8 15 Q0 11 8 15"></path>
+      <ellipse class="r-mouth m-surprised" cx="0" cy="14" rx="3.5" ry="4.5"></ellipse>
+      <path class="r-mouth m-sleepy" d="M-5 14 H5"></path>
+    </g>
+    <text class="r-pop" x="22" y="-30">♥</text>
+    <text class="r-zzz" x="26" y="-28">z</text>
+    <text class="r-q" x="24" y="-26">?</text>
+  </svg>
+</div>
+
+<!-- the ring menu: a circle around Ringo with options sprung out onto it -->
+<div id="ringo-radial" class="ringo-radial" hidden>
+  <div class="rr-disk"></div>
+  <svg class="rr-ring" viewBox="-80 -80 160 160"><circle r="76"></circle></svg>
+  <button type="button" class="rr-btn" data-act="stay">
+    <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"></path><circle cx="12" cy="11" r="2"></circle></svg>
+    <span>Stay</span>
+  </button>
+  <button type="button" class="rr-btn" data-act="follow">
+    <svg viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"></path></svg>
+    <span>Follow</span>
+  </button>
+  <button type="button" class="rr-btn" data-act="trick">
+    <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"></path><path d="M17 2v4h-4"></path></svg>
+    <span>Trick</span>
+  </button>
+  <button type="button" class="rr-btn" data-act="hide">
+    <svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-2.7 3.2M6.3 7.6C4.2 9.2 3 12 3 12s4 6 9 6c1.4 0 2.7-.4 3.8-1"></path></svg>
+    <span>Hide</span>
+  </button>
+</div>
+
+<style is:global>
+  .ringo-menu {
+    position: fixed;
+    inset: 3.6rem 1rem auto auto;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+    color: var(--text);
+    font: 0.9rem var(--font-body);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+  }
+  .ringo-menu label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.25rem 0;
+    cursor: pointer;
+  }
+  .ringo-menu input { accent-color: var(--accent); }
+  .ringo-menu label:has(:disabled) { opacity: 0.5; cursor: default; }
+
+  .ringo {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 60;
+    width: 64px;
+    height: 64px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    view-transition-name: ringo;
+    will-change: transform;
+  }
+  .ringo[hidden] { display: none; }
+  .ringo svg { width: 100%; height: 100%; overflow: visible; }
+  .r-shadow { fill: #000; opacity: 0.18; transition: transform 0.3s var(--spring), opacity 0.3s ease; transform-box: fill-box; transform-origin: center; }
+  .r-ring { fill: var(--bg-elev); stroke: var(--accent); stroke-width: 8; }
+  .r-body { transform-origin: 0 38px; transition: transform 0.4s var(--spring); }
+  .r-eyes { transform: translate(var(--lx, 0px), var(--ly, 0px)); transition: transform 0.12s ease-out; }
+  .r-eye { fill: var(--text); transform-box: fill-box; transform-origin: center; }
+  .ringo.blink .r-eye { animation: r-blink 0.18s ease-in-out; }
+  @keyframes r-blink { 50% { transform: scaleY(0.1); } }
+
+  .r-mouth { display: none; fill: none; stroke: var(--text); stroke-width: 2.6; stroke-linecap: round; }
+  .m-surprised { fill: var(--text); stroke: none; }
+  [data-mood='plain'] .m-plain,
+  [data-mood='happy'] .m-happy,
+  [data-mood='lost'] .m-lost,
+  [data-mood='surprised'] .m-surprised,
+  [data-mood='sleepy'] .m-sleepy { display: block; }
+  [data-mood='sleepy'] .r-eye { transform: scaleY(0.12); }
+  [data-mood='surprised'] .r-eye { transform: scale(1.25); }
+
+  .r-pop, .r-zzz, .r-q { font: 700 18px var(--font-heading); opacity: 0; pointer-events: none; }
+  .r-pop { fill: #ff8a7a; }
+  .r-zzz { fill: var(--text-muted); }
+  .r-q { fill: var(--text); transform-box: fill-box; transform-origin: center; }
+  /* lost: glance left and right, with a "?" now and then */
+  [data-mood='lost'] .r-eyes { animation: r-glance 2.4s ease-in-out infinite; }
+  [data-mood='lost'] .r-q { animation: r-q 4.8s ease-out infinite 1s; }
+  @keyframes r-glance { 0%, 100% { transform: translate(0, 0); } 20%, 40% { transform: translate(-5px, -1px); } 60%, 80% { transform: translate(5px, -1px); } }
+  @keyframes r-q { 0%, 55% { opacity: 0; transform: translate(0, 4px) rotate(-10deg); } 65% { opacity: 1; transform: translate(0, -4px) rotate(8deg); } 85% { opacity: 1; transform: translate(0, -6px) rotate(-4deg); } 100% { opacity: 0; transform: translate(0, -10px); } }
+  [data-mood='sleepy'] .r-zzz { animation: r-zzz 2s ease-in-out infinite; }
+  .ringo.heart .r-pop { animation: r-pop 0.9s ease-out; }
+  @keyframes r-zzz { 0% { opacity: 0; transform: translate(0, 0); } 50% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -14px); } }
+  @keyframes r-pop { 0% { opacity: 0; transform: translate(0, 6px) scale(0.5); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -18px) scale(1.2); } }
+
+  .ringo.squish .r-body { animation: r-squish 0.45s var(--spring); }
+  @keyframes r-squish { 35% { transform: scale(1.14, 0.86); } 70% { transform: scale(0.96, 1.04); } }
+  .ringo.hop .r-body { animation: r-hop 0.5s var(--spring); }
+  @keyframes r-hop { 30% { transform: translateY(-14px) scale(0.95, 1.08); } }
+  /* picked up: lifted off the page, shadow stays behind and shrinks */
+  .ringo.held { cursor: grabbing; }
+  .ringo.held .r-body { transform: translateY(-10px) scale(0.94, 1.06); }
+  .ringo.held .r-shadow { transform: scale(0.7); opacity: 0.1; }
+
+  /* ---- ring menu ---- */
+  .ringo-radial {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 59;
+    width: 0;
+    height: 0;
+  }
+  .ringo-radial[hidden] { display: none; }
+  .rr-disk, .rr-ring, .rr-btn {
+    position: absolute;
+    left: 0;
+    top: 0;
+    translate: -50% -50%;
+  }
+  .rr-disk {
+    width: 232px;
+    height: 232px;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--bg) 80%, transparent) 55%, transparent 71%);
+    backdrop-filter: blur(1.5px);
+    scale: 0.4;
+    opacity: 0;
+    transition: scale 0.35s var(--spring), opacity 0.2s ease;
+  }
+  .rr-ring {
+    width: 160px;
+    height: 160px;
+    overflow: visible;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    stroke-dasharray: 3 9;
+    stroke-linecap: round;
+    scale: 0.4;
+    opacity: 0;
+    transition: scale 0.4s var(--spring), opacity 0.2s ease;
+  }
+  .rr-btn {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 1px;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    background: var(--bg-elev);
+    color: var(--text);
+    font: 600 10px var(--font-heading);
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+    transform: translate(0, 0) scale(0.3);
+    opacity: 0;
+    transition: transform 0.45s var(--spring) calc(var(--i, 0) * 45ms), opacity 0.15s ease calc(var(--i, 0) * 45ms),
+      border-color 0.15s ease, color 0.15s ease;
+  }
+  .rr-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .rr-btn[hidden] { display: none; }
+  .ringo-radial.open .rr-disk,
+  .ringo-radial.open .rr-ring { scale: 1; opacity: 1; }
+  .ringo-radial.open .rr-btn { transform: translate(var(--x), var(--y)) scale(1); opacity: 1; }
+  .ringo-radial.open .rr-btn:hover,
+  .ringo-radial.open .rr-btn:focus-visible {
+    border-color: var(--accent);
+    color: var(--accent);
+    outline: none;
+    transform: translate(var(--x), var(--y)) scale(1.12);
+    transition-delay: 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ringo .r-body, .ringo .r-eyes { animation: none !important; transition: none; }
+    .rr-btn, .rr-disk, .rr-ring { transition: opacity 0.15s ease !important; }
+  }
+</style>
+
+<script>
+  const el = document.getElementById('ringo')!
+  const radial = document.getElementById('ringo-radial')!
+  const onBox = document.getElementById('ringo-on') as HTMLInputElement
+  const followBox = document.getElementById('ringo-follow') as HTMLInputElement
+  const btn = (act: string) => radial.querySelector<HTMLButtonElement>(`[data-act="${act}"]`)!
+  const SIZE = 64, GAP = 100 // how far behind the cursor Ringo trails
+  const RING = 76 // ring menu radius
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+  const calm = matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)') // no following on phones or reduced motion
+
+  type Pt = { x: number; y: number }
+  const load = <T,>(store: Storage, key: string, fallback: T): T => {
+    try { return { ...fallback, ...JSON.parse(store.getItem(key) ?? '{}') } } catch { return fallback }
+  }
+  const save = (store: Storage, key: string, v: object) => { try { store.setItem(key, JSON.stringify(v)) } catch {} }
+  const clamp = (p: Pt): Pt => ({
+    x: Math.min(Math.max(p.x, 4), innerWidth - SIZE - 4),
+    y: Math.min(Math.max(p.y, 4), innerHeight - SIZE - 4),
+  })
+
+  const settings = load(localStorage, 'ringo', { on: true, follow: false, home: null as Pt | null })
+  const park = () => clamp(settings.home ?? { x: innerWidth - SIZE - 24, y: innerHeight - SIZE - 24 })
+  const pos = clamp(load(sessionStorage, 'ringo-pos', park()))
+  const mouse = { x: -1, y: -1 }
+  let hovering = false, menuOpen = false, raf = 0, idle = 0, freezeUntil = 0
+  let press: { x: number; y: number; ox: number; oy: number; drag: boolean } | null = null
+  let trick: { t0: number; c: Pt; a0: number; r: number } | null = null
+  const following = () => settings.follow && !calm.matches
+
+  const setMood = (m: string) => (el.dataset.mood = m)
+  const rest = () => setMood(hovering ? 'happy' : 'plain')
+  const once = (cls: string, ms: number) => {
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls)
+    setTimeout(() => el.classList.remove(cls), ms)
+  }
+  const render = (lean = 0) => (el.style.transform = `translate(${pos.x}px, ${pos.y}px) rotate(${lean}deg)`)
+
+  // surprised, frozen in place for a moment, then back to normal
+  function startle() {
+    setMood('surprised')
+    freezeUntil = performance.now() + 700
+    setTimeout(() => { if (el.dataset.mood === 'surprised') rest(); kick() }, 700)
+  }
+
+  function target(): Pt {
+    if (!following()) return park()
+    if (mouse.x < 0) return pos // new page: wait for the mouse instead of drifting to the corner
+    const cx = pos.x + SIZE / 2, cy = pos.y + SIZE / 2
+    const dx = mouse.x - cx, dy = mouse.y - cy, d = Math.hypot(dx, dy) || 1
+    if (d < GAP) return pos // close enough, stay put
+    return { x: mouse.x - (dx / d) * GAP - SIZE / 2, y: mouse.y - (dy / d) * GAP - SIZE / 2 }
+  }
+
+  function frame(now: number) {
+    if (trick) {
+      const p = Math.min((now - trick.t0) / 1100, 1)
+      const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2 // ease in-out
+      const a = trick.a0 + e * Math.PI * 2
+      const px = pos.x
+      pos.x = trick.c.x + trick.r * Math.cos(a); pos.y = trick.c.y + trick.r * Math.sin(a)
+      render(Math.max(-20, Math.min(20, (pos.x - px) * 3)))
+      if (p >= 1) { trick = null; setMood('happy'); once('heart', 900); once('hop', 500); setTimeout(rest, 1200) }
+      raf = requestAnimationFrame(frame)
+      return
+    }
+    const still = hovering || press || menuOpen || now < freezeUntil
+    const t = still ? pos : target()
+    const vx = (t.x - pos.x) * 0.08, vy = (t.y - pos.y) * 0.08
+    pos.x += vx; pos.y += vy
+    render(Math.max(-12, Math.min(12, vx * 1.5)))
+    // ponytail: the loop stops once Ringo arrives; any mouse move, resize or action restarts it
+    raf = Math.abs(vx) + Math.abs(vy) > 0.05 ? requestAnimationFrame(frame) : 0
+  }
+  const kick = () => { if (!raf && !el.hidden) raf = requestAnimationFrame(frame) }
+
+  function look() {
+    const dx = mouse.x - (pos.x + SIZE / 2), dy = mouse.y - (pos.y + SIZE / 2)
+    const d = Math.hypot(dx, dy) || 1, k = Math.min(d / 60, 1) * 5
+    el.style.setProperty('--lx', `${(dx / d) * k}px`)
+    el.style.setProperty('--ly', `${(dy / d) * k * 0.8}px`)
+  }
+
+  function wake() {
+    clearTimeout(idle)
+    if (el.dataset.mood === 'sleepy' || el.dataset.mood === 'lost') startle()
+    idle = window.setTimeout(() => setMood('sleepy'), 20000)
+  }
+
+  function apply() {
+    el.hidden = !settings.on
+    if (!settings.on) closeMenu()
+    onBox.checked = settings.on
+    followBox.checked = settings.follow
+    followBox.disabled = !settings.on
+    save(localStorage, 'ringo', settings)
+    kick()
+  }
+
+  // ---- ring menu ----
+  function openMenu() {
+    menuOpen = true
+    const cx = pos.x + SIZE / 2, cy = pos.y + SIZE / 2
+    radial.style.transform = `translate(${cx}px, ${cy}px)`
+    btn('stay').hidden = !following()
+    btn('follow').hidden = following() || calm.matches
+    const items = [...radial.querySelectorAll<HTMLButtonElement>('.rr-btn')].filter((b) => !b.hidden)
+    // fan the options out toward the middle of the screen, so they stay on-screen in a corner
+    const dx = innerWidth / 2 - cx, dy = innerHeight / 2 - cy
+    const base = Math.hypot(dx, dy) < 80 ? -Math.PI / 2 : Math.atan2(dy, dx)
+    items.forEach((b, i) => {
+      const a = base + (i - (items.length - 1) / 2) * 0.95
+      b.style.setProperty('--x', `${Math.cos(a) * RING}px`)
+      b.style.setProperty('--y', `${Math.sin(a) * RING}px`)
+      b.style.setProperty('--i', String(i))
+    })
+    radial.hidden = false
+    void radial.offsetWidth
+    radial.classList.add('open')
+    setMood('happy')
+    items[0]?.focus({ preventScroll: true })
+  }
+  function closeMenu() {
+    if (!menuOpen) return
+    menuOpen = false
+    radial.classList.remove('open')
+    setTimeout(() => { if (!menuOpen) radial.hidden = true }, 250)
+    rest(); kick()
+  }
+
+  function doTrick() {
+    if (reduce.matches) { setMood('happy'); once('heart', 900); return }
+    const r = 56
+    // loop toward the middle of the screen so the circle stays on-screen
+    const dx = innerWidth / 2 - pos.x, dy = innerHeight / 2 - pos.y, d = Math.hypot(dx, dy) || 1
+    const c = { x: pos.x + (dx / d) * r, y: pos.y + (dy / d) * r }
+    trick = { t0: performance.now(), c, a0: Math.atan2(pos.y - c.y, pos.x - c.x), r }
+    setMood('surprised')
+    setTimeout(() => { if (trick) setMood('happy') }, 250)
+    kick()
+  }
+
+  radial.addEventListener('click', (e) => {
+    const act = (e.target as Element).closest<HTMLButtonElement>('.rr-btn')?.dataset.act
+    if (!act) return
+    closeMenu()
+    if (act === 'stay') { settings.follow = false; settings.home = { ...pos }; apply(); once('hop', 500) }
+    if (act === 'follow') { settings.follow = true; apply(); once('hop', 500) }
+    if (act === 'trick') doTrick()
+    if (act === 'hide') { settings.on = false; apply() }
+  })
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu() })
+  addEventListener('pointerdown', (e) => {
+    if (menuOpen && !radial.contains(e.target as Node) && !el.contains(e.target as Node)) closeMenu()
+  })
+
+  onBox.addEventListener('change', () => { settings.on = onBox.checked; apply() })
+  followBox.addEventListener('change', () => { settings.follow = followBox.checked; apply() })
+
+  // ---- drag, or press for the menu ----
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || trick) return
+    e.preventDefault()
+    el.setPointerCapture(e.pointerId)
+    press = { x: e.clientX, y: e.clientY, ox: e.clientX - pos.x, oy: e.clientY - pos.y, drag: false }
+  })
+  el.addEventListener('pointermove', (e) => {
+    if (!press) return
+    if (!press.drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) {
+      press.drag = true
+      closeMenu()
+      el.classList.add('held')
+      setMood('surprised')
+    }
+    if (press.drag) {
+      Object.assign(pos, clamp({ x: e.clientX - press.ox, y: e.clientY - press.oy }))
+      render(Math.max(-15, Math.min(15, e.movementX * 2)))
+    }
+  })
+  el.addEventListener('pointerup', () => {
+    if (!press) return
+    const dragged = press.drag
+    press = null
+    el.classList.remove('held')
+    if (dragged) {
+      settings.home = { ...pos }
+      save(localStorage, 'ringo', settings)
+      render()
+      setMood('happy'); once('hop', 500)
+      setTimeout(rest, 800)
+    } else if (menuOpen) closeMenu()
+    else openMenu()
+  })
+  el.addEventListener('pointercancel', () => { press = null; el.classList.remove('held'); rest() })
+
+  // ---- watching the cursor ----
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return
+    mouse.x = e.clientX; mouse.y = e.clientY
+    look(); wake(); kick()
+  }, { passive: true })
+  document.documentElement.addEventListener('mouseleave', () => {
+    if (el.dataset.mood !== 'sleepy' && !press) setMood('lost')
+  })
+  addEventListener('resize', () => { Object.assign(pos, clamp(pos)); closeMenu(); kick() })
+
+  el.addEventListener('pointerenter', () => { hovering = true; if (!press && !menuOpen) { setMood('happy'); once('squish', 450) } })
+  el.addEventListener('pointerleave', () => { hovering = false; if (!press && !menuOpen && !trick) rest(); kick() })
+
+  // blink at random, 2–6 s apart
+  const blink = () => { once('blink', 180); setTimeout(blink, 2000 + Math.random() * 4000) }
+  setTimeout(blink, 1500)
+
+  addEventListener('pagehide', () => save(sessionStorage, 'ringo-pos', pos))
+  render()
+  apply()
+  wake()
+</script>
