@@ -3,7 +3,86 @@ import Base from '../layouts/Base.astro'
 import { url } from '../posts'
 ---
 
-<Base title="Not found">
-  <h1 class="page-title">404</h1>
-  <p class="muted">That page doesn't exist. <a href={url('')}>Go home →</a></p>
+<Base title="Not found" lost>
+  <section class="lost">
+    <h1 class="big" aria-label="404">
+      <span class="four">4</span>
+      <span class="zero">0</span>
+      <!-- giant Ringo as the 0, looking around for the page (swap with the span above to bring him back) -->
+      <!-- <svg class="zero" viewBox="-50 -50 100 100" aria-hidden="true"> -->
+      <!--   <circle r="38" class="z-ring"></circle> -->
+        <!-- <g class="z-eyes"> -->
+        <!--   <ellipse cx="-9.5" cy="-2.5" rx="3.6" ry="6.2"></ellipse> -->
+        <!--   <ellipse cx="9.5" cy="-2.5" rx="3.6" ry="6.2"></ellipse> -->
+        <!-- </g> -->
+        <!-- <path class="z-mouth" d="M-8 15 Q0 11 8 15"></path> -->
+        <!-- <text class="z-q" x="30" y="-30">?</text> -->
+      <!-- </svg> -->
+      <span class="four tilt">4</span>
+    </h1>
+    <p class="headline">you've wandered off the map.</p>
+    <p class="muted">This page doesn't exist. Ringo looked everywhere and he's just as lost as you.</p>
+    <nav class="ways">
+      <a class="go" href={url('')}>Take me home →</a>
+      <a href={url('blog/')}>Blog</a>
+      <a href={url('notes/')}>Notes</a>
+      <a href={url('search/')}>Search</a>
+    </nav>
+  </section>
 </Base>
+
+<style>
+  .lost {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    padding: 2rem 0 3rem;
+  }
+  .big {
+    display: flex;
+    align-items: center;
+    gap: 0.02em;
+    margin: 0;
+    font: 800 clamp(7rem, 30vw, 15rem) / 1 var(--font-heading);
+    letter-spacing: -0.04em;
+    color: var(--text);
+  }
+  .four, .zero { display: inline-block; animation: bob 3.2s ease-in-out infinite; }
+  .zero {  animation-delay: -0.8s; }
+  .tilt { animation-delay: -1.6s; }
+  @keyframes bob { 50% { transform: translateY(-0.06em) rotate(-4deg); } }
+
+  /* giant Ringo as the 0 (markup commented out above)
+  .zero { width: 0.82em; height: 0.82em; overflow: visible; animation: wobble 2.4s ease-in-out infinite; }
+  .z-ring { fill: var(--bg-elev); stroke: var(--accent); stroke-width: 8; }
+  .z-eyes { fill: var(--text); animation: glance 2.4s ease-in-out infinite; }
+  .z-mouth { fill: none; stroke: var(--text); stroke-width: 2.6; stroke-linecap: round; }
+  .z-q { font: 800 22px var(--font-heading); fill: var(--accent); animation: q 2.4s ease-out infinite; }
+  @keyframes wobble { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+  @keyframes glance { 0%, 100% { transform: none; } 20%, 40% { transform: translate(-6px, -1px); } 60%, 80% { transform: translate(6px, -1px); } }
+  @keyframes q { 0%, 40% { opacity: 0; transform: translateY(6px); } 60%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+  */
+
+  .headline {
+    margin: 1rem 0 0.25rem;
+    font: 800 clamp(1.5rem, 5vw, 2.2rem) / 1.2 var(--font-heading);
+  }
+  .muted { margin: 0 0 1.75rem; max-width: 34ch; }
+  .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+  .ways a {
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--border);
+    border-radius: 999px;
+    color: var(--text);
+    font: 700 0.95rem var(--font-heading);
+    text-decoration: none;
+    transition: border-color 0.15s ease, transform 0.25s var(--spring);
+  }
+  .ways a:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .ways a.go { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .four, .zero, .z-eyes, .z-q { animation: none; }
+    .z-q { opacity: 1; }
+  }
+</style>

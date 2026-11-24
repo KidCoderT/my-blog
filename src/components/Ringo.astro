@@ -1,7 +1,13 @@
 ---
 // Ringo, the blog's pet: a mint ring with eyes. Watches the cursor, blinks, has moods.
-// Drag him anywhere; press him for a ring menu (stay / follow, trick, hide).
+// Drag or throw him; press him for a ring menu (stay / follow, trick, hide).
 // Settings (show, follow, home spot) live in localStorage, position in sessionStorage so he carries across pages.
+// the 404 page passes `lost`: the URL can't tell us (it's whatever address was mistyped)
+const { lost = false } = Astro.props
+// dev-only test panel. RingoDebug.astro is kept out of git, so this finds nothing in a clean checkout.
+const Debug = import.meta.env.DEV
+  ? (Object.values(import.meta.glob('./RingoDebug.astro', { eager: true }))[0] as any)?.default
+  : null
 ---
 
 <div id="ringo-menu" popover class="ringo-menu">
@@ -9,7 +15,7 @@
   <label><input type="checkbox" id="ringo-follow" /> Follow the cursor</label>
 </div>
 
-<div id="ringo" class="ringo" data-mood="plain" hidden aria-hidden="true">
+<div id="ringo" class="ringo" data-mood="plain" data-lostpage={lost ? '' : undefined} hidden aria-hidden="true">
   <svg viewBox="-50 -50 100 100">
     <ellipse class="r-shadow" cx="3" cy="44" rx="32" ry="6"></ellipse>
     <g class="r-breathe">
@@ -17,17 +23,26 @@
         <circle r="38" class="r-ring"></circle>
         <ellipse class="r-blush" cx="-19" cy="9" rx="5.5" ry="3"></ellipse>
         <ellipse class="r-blush" cx="19" cy="9" rx="5.5" ry="3"></ellipse>
+        <!-- eyes: the normal pair, plus every other shape they can take -->
         <g class="r-eyes">
           <ellipse class="r-eye" cx="-9.5" cy="-2.5" rx="3.6" ry="6.2"></ellipse>
           <ellipse class="r-eye" cx="9.5" cy="-2.5" rx="3.6" ry="6.2"></ellipse>
         </g>
+        <path class="r-face f-bags" d="M-12.5 5 Q-9.5 6.8 -6.5 5 M6.5 5 Q9.5 6.8 12.5 5"></path>
         <path class="r-face f-joy" d="M-13 -1 Q-9.5 -7 -6 -1 M6 -1 Q9.5 -7 13 -1"></path>
+        <path class="r-face f-closed" d="M-13 -3 Q-9.5 1.5 -6 -3 M6 -3 Q9.5 1.5 13 -3"></path>
         <path class="r-face f-dizzy" d="M-13 -6 L-6 1 M-6 -6 L-13 1 M6 -6 L13 1 M13 -6 L6 1"></path>
+        <!-- mouths -->
         <path class="r-mouth m-plain" d="M-7 13 Q0 17.5 7 13"></path>
         <path class="r-mouth m-happy" d="M-9 12 Q0 19 9 12"></path>
+        <path class="r-mouth m-joy" d="M-11 10.5 Q0 23 11 10.5"></path>
+        <path class="r-mouth m-small" d="M-4 14 Q0 16 4 14"></path>
         <path class="r-mouth m-lost" d="M-8 15 Q0 11 8 15"></path>
+        <path class="r-mouth m-tired" d="M-6 15 Q0 13.2 6 15"></path>
+        <path class="r-mouth m-flat" d="M-5 14 H5"></path>
         <ellipse class="r-mouth m-surprised" cx="0" cy="14" rx="3.5" ry="4.5"></ellipse>
-        <path class="r-mouth m-sleepy" d="M-5 14 H5"></path>
+        <ellipse class="r-mouth m-ooh" cx="3" cy="14.5" rx="2" ry="2.4"></ellipse>
+        <ellipse class="r-mouth m-yawn" cx="0" cy="15" rx="4" ry="5.5"></ellipse>
         <path class="r-mouth m-dizzy" d="M-8 14 Q-4 11 0 14 T8 14"></path>
       </g>
     </g>
@@ -61,6 +76,8 @@
     <span>Hide</span>
   </button>
 </div>
+
+{Debug && <Debug />}
 
 <style is:global>
   .ringo-menu {
@@ -104,39 +121,97 @@
   .r-ring { fill: var(--bg-elev); stroke: var(--accent); stroke-width: 8; }
   .r-body { transform-origin: 0 38px; transition: transform 0.4s var(--spring); }
   .r-eyes { transform: translate(var(--lx, 0px), var(--ly, 0px)); transition: transform 0.12s ease-out; }
-  .r-eye { fill: var(--text); transform-box: fill-box; transform-origin: center; }
+  .r-eye { fill: var(--text); transform-box: fill-box; transform-origin: center; transition: transform 0.2s ease; }
   .ringo.blink .r-eye { animation: r-blink 0.18s ease-in-out; }
   @keyframes r-blink { 50% { transform: scaleY(0.1); } }
 
-  .r-mouth { display: none; fill: none; stroke: var(--text); stroke-width: 2.6; stroke-linecap: round; }
-  .m-surprised { fill: var(--text); stroke: none; }
+  /* ---- faces: every part is hidden, each mood switches its parts on ---- */
+  .r-mouth, .r-face { display: none; fill: none; stroke: var(--text); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .m-surprised, .m-ooh, .m-yawn { fill: var(--text); stroke: none; }
+  .f-bags { stroke: var(--text-muted); stroke-width: 1.6; }
+
+  /* mood → mouth */
   [data-mood='plain'] .m-plain,
   [data-mood='happy'] .m-happy,
-  [data-mood='lost'] .m-lost,
+  [data-mood='loved'] .m-plain,
+  [data-mood='joy'] .m-joy,
+  [data-mood='curious'] .m-ooh,
   [data-mood='surprised'] .m-surprised,
-  [data-mood='sleepy'] .m-sleepy,
-  [data-mood='loved'] .m-happy,
-  [data-mood='loved'] .f-joy,
-  [data-mood='dizzy'] .m-dizzy,
-  [data-mood='dizzy'] .f-dizzy { display: block; }
+  [data-mood='lost'] .m-lost,
+  [data-mood='squint'] .m-tired,
+  [data-mood='sleepy'] .m-small,
+  [data-mood='tired'] .m-tired,
+  [data-mood='yawn'] .m-yawn,
+  [data-mood='asleep'] .m-small,
+  [data-mood='dizzy'] .m-dizzy { display: block; }
+
+  /* mood → eyes (no rule here = the normal pair) */
+  [data-mood='joy'] .f-joy,
+  [data-mood='loved'] .f-closed,
+  [data-mood='asleep'] .f-closed,
+  [data-mood='yawn'] .f-closed,
+  [data-mood='dizzy'] .f-dizzy,
+  [data-mood='tired'] .f-bags { display: block; }
+  [data-mood='joy'] .r-eyes,
   [data-mood='loved'] .r-eyes,
+  [data-mood='asleep'] .r-eyes,
+  [data-mood='yawn'] .r-eyes,
   [data-mood='dizzy'] .r-eyes { display: none; }
-  .r-face { display: none; fill: none; stroke: var(--text); stroke-width: 2.6; stroke-linecap: round; }
-  .r-blush { fill: #ff8a7a; opacity: 0; transition: opacity 0.3s ease; }
-  [data-mood='loved'] .r-blush { opacity: 0.45; }
-  /* hovering a link: pupils widen a little, curious */
+  [data-mood='surprised'] .r-eye { transform: scale(1.25); }
   .ringo.curious .r-eye { transform: scale(1.15); }
+  /* curious: eyes a little bigger, glancing up to the side, with a small "ooh" */
+  [data-mood='curious'] .r-eyes { transform: translate(calc(var(--lx, 0px) + 2px), calc(var(--ly, 0px) - 2.5px)); }
+  [data-mood='curious'] .r-eye { transform: scale(1.12); }
+  /* squint at bright light: eyes pressed into flat pills */
+  [data-mood='squint'] .r-eye { transform: scale(1.35, 0.28); }
+  [data-mood='sleepy'] .r-eye { transform: translateY(2px) scale(1.05, 0.45); }
+  [data-mood='tired'] .r-eye { transform: translateY(1px) scale(1, 0.5); }
+  .ringo.blink[data-mood='sleepy'] .r-eye,
+  .ringo.blink[data-mood='tired'] .r-eye { animation-duration: 0.6s; } /* heavy, slow blinks */
+
+  .r-blush { fill: #ff8a7a; opacity: 0; transition: opacity 0.3s ease; }
+  [data-mood='loved'] .r-blush { opacity: 0.6; }
+  [data-mood='joy'] .r-blush { opacity: 0.25; }
 
   /* always breathing, slower when asleep */
   .r-breathe { transform-origin: 0 38px; animation: r-breathe 3.2s ease-in-out infinite; }
-  [data-mood='sleepy'] .r-breathe { animation-duration: 5s; }
+  [data-mood='asleep'] .r-breathe { animation-duration: 5s; }
   @keyframes r-breathe { 50% { transform: scale(1.025, 0.975); } }
 
-  /* dizzy after a hard throw: stars orbit the head, body wobbles */
+  /* sleepy: a slow nod now and then */
+  [data-mood='sleepy'] .r-body { animation: r-nod 4s ease-in-out infinite; }
+  @keyframes r-nod { 0%, 55%, 100% { transform: none; } 72% { transform: translateY(2px) rotate(5deg); } }
+
+  /* yawn: mouth opens wide, body stretches up */
+  .m-yawn { transform-box: fill-box; transform-origin: center; }
+  [data-mood='yawn'] .m-yawn { animation: r-yawn 1.7s ease-in-out; }
+  [data-mood='yawn'] .r-body { animation: r-stretch 1.7s ease-in-out; }
+  @keyframes r-yawn { 0% { transform: scale(0.3); } 40%, 75% { transform: scale(1.1, 1.3); } 100% { transform: scale(0.3); } }
+  @keyframes r-stretch { 45%, 70% { transform: scale(0.96, 1.07); } }
+  .ringo.pinned[data-mood='yawn'] .m-yawn, .ringo.pinned[data-mood='yawn'] .r-body { animation-iteration-count: infinite; } /* dev panel */
+
+  /* pops: heart, z, ?, stars */
+  .r-pop, .r-zzz, .r-q { font: 700 18px var(--font-heading); opacity: 0; pointer-events: none; }
+  .r-pop { fill: #ff8a7a; }
+  .r-zzz { fill: var(--text-muted); }
+  .r-q { fill: var(--text); transform-box: fill-box; transform-origin: center; }
+  [data-mood='asleep'] .r-zzz { animation: r-zzz 2s ease-in-out infinite; }
+  .ringo.heart .r-pop { animation: r-pop 0.9s ease-out; }
+  @keyframes r-zzz { 0% { opacity: 0; transform: translate(0, 0); } 50% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -14px); } }
+  @keyframes r-pop { 0% { opacity: 0; transform: translate(0, 6px) scale(0.5); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -18px) scale(1.2); } }
+
+  /* lost: glance left and right, with a "?" now and then. Idle glances reuse the same look. */
+  [data-mood='lost'] .r-eyes { animation: r-glance 2.4s ease-in-out infinite; }
+  .ringo.glance .r-eyes { animation: r-glance 1.6s ease-in-out; }
+  [data-mood='lost'] .r-q { animation: r-q 4.8s ease-out infinite 1s; }
+  @keyframes r-glance { 0%, 100% { transform: translate(0, 0); } 20%, 40% { transform: translate(-5px, -1px); } 60%, 80% { transform: translate(5px, -1px); } }
+  @keyframes r-q { 0%, 55% { opacity: 0; transform: translate(0, 4px) rotate(-10deg); } 65% { opacity: 1; transform: translate(0, -4px) rotate(8deg); } 85% { opacity: 1; transform: translate(0, -6px) rotate(-4deg); } 100% { opacity: 0; transform: translate(0, -10px); } }
+
+  /* dizzy: stars orbit the head, body wobbles */
   .r-star { font: 700 11px var(--font-heading); fill: #f5c26b; text-anchor: middle; opacity: 0; pointer-events: none; }
   [data-mood='dizzy'] .r-star { animation: r-orbit 0.9s linear infinite; }
   [data-mood='dizzy'] .r-star.s2 { animation-delay: -0.45s; }
-  [data-mood='dizzy'] .r-body { animation: r-wobble 0.9s ease-in-out infinite; }
+  [data-mood='dizzy'] .r-body, .ringo.hang .r-body { animation: r-wobble 0.9s ease-in-out infinite; }
   @keyframes r-orbit {
     0% { opacity: 1; transform: translate(-18px, 0) scale(1); }
     25% { opacity: 0.5; transform: translate(0, -5px) scale(0.7); }
@@ -145,6 +220,16 @@
     100% { opacity: 1; transform: translate(-18px, 0) scale(1); }
   }
   @keyframes r-wobble { 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+
+  /* one-off moves */
+  .ringo.squish .r-body { animation: r-squish 0.45s var(--spring); }
+  @keyframes r-squish { 35% { transform: scale(1.14, 0.86); } 70% { transform: scale(0.96, 1.04); } }
+  .ringo.hop .r-body { animation: r-hop 0.5s var(--spring); }
+  @keyframes r-hop { 30% { transform: translateY(-14px) scale(0.95, 1.08); } }
+  /* picked up: lifted off the page, shadow stays behind and shrinks */
+  .ringo.held { cursor: grabbing; }
+  .ringo.held .r-body { transform: translateY(-10px) scale(0.94, 1.06); }
+  .ringo.held .r-shadow { transform: scale(0.7); opacity: 0.1; }
 
   /* speech bubble */
   .r-say {
@@ -167,31 +252,6 @@
   }
   .ringo.saying .r-say { opacity: 1; scale: 1; }
   .ringo.say-right .r-say { right: auto; left: 0; border-radius: 12px 12px 12px 3px; transform-origin: bottom left; }
-  [data-mood='sleepy'] .r-eye { transform: scaleY(0.12); }
-  [data-mood='surprised'] .r-eye { transform: scale(1.25); }
-
-  .r-pop, .r-zzz, .r-q { font: 700 18px var(--font-heading); opacity: 0; pointer-events: none; }
-  .r-pop { fill: #ff8a7a; }
-  .r-zzz { fill: var(--text-muted); }
-  .r-q { fill: var(--text); transform-box: fill-box; transform-origin: center; }
-  /* lost: glance left and right, with a "?" now and then */
-  [data-mood='lost'] .r-eyes { animation: r-glance 2.4s ease-in-out infinite; }
-  [data-mood='lost'] .r-q { animation: r-q 4.8s ease-out infinite 1s; }
-  @keyframes r-glance { 0%, 100% { transform: translate(0, 0); } 20%, 40% { transform: translate(-5px, -1px); } 60%, 80% { transform: translate(5px, -1px); } }
-  @keyframes r-q { 0%, 55% { opacity: 0; transform: translate(0, 4px) rotate(-10deg); } 65% { opacity: 1; transform: translate(0, -4px) rotate(8deg); } 85% { opacity: 1; transform: translate(0, -6px) rotate(-4deg); } 100% { opacity: 0; transform: translate(0, -10px); } }
-  [data-mood='sleepy'] .r-zzz { animation: r-zzz 2s ease-in-out infinite; }
-  .ringo.heart .r-pop { animation: r-pop 0.9s ease-out; }
-  @keyframes r-zzz { 0% { opacity: 0; transform: translate(0, 0); } 50% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -14px); } }
-  @keyframes r-pop { 0% { opacity: 0; transform: translate(0, 6px) scale(0.5); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -18px) scale(1.2); } }
-
-  .ringo.squish .r-body { animation: r-squish 0.45s var(--spring); }
-  @keyframes r-squish { 35% { transform: scale(1.14, 0.86); } 70% { transform: scale(0.96, 1.04); } }
-  .ringo.hop .r-body { animation: r-hop 0.5s var(--spring); }
-  @keyframes r-hop { 30% { transform: translateY(-14px) scale(0.95, 1.08); } }
-  /* picked up: lifted off the page, shadow stays behind and shrinks */
-  .ringo.held { cursor: grabbing; }
-  .ringo.held .r-body { transform: translateY(-10px) scale(0.94, 1.06); }
-  .ringo.held .r-shadow { transform: scale(0.7); opacity: 0.1; }
 
   /* ---- ring menu ---- */
   .ringo-radial {
@@ -270,6 +330,9 @@
     .ringo .r-body, .ringo .r-eyes, .ringo .r-breathe { animation: none !important; transition: none; }
     .rr-btn, .rr-disk, .rr-ring { transition: opacity 0.15s ease !important; }
   }
+  @media print {
+    .ringo, .ringo-radial, .ringo-menu { display: none !important; }
+  }
 </style>
 
 <script>
@@ -278,8 +341,11 @@
   const onBox = document.getElementById('ringo-on') as HTMLInputElement
   const followBox = document.getElementById('ringo-follow') as HTMLInputElement
   const btn = (act: string) => radial.querySelector<HTMLButtonElement>(`[data-act="${act}"]`)!
-  const SIZE = 64, GAP = 100 // how far behind the cursor Ringo trails
+  const SIZE = 64 // px
+  const GAP = 100 // how far behind the cursor Ringo trails
   const RING = 76 // ring menu radius
+  const SHAKE_DIZZY = 350 // ponytail: a guess; raise it if shaking makes him dizzy too easily
+  const ASLEEP_AFTER = 35_000, SLEEPY_AFTER = 15_000, HABITS_AFTER = 5_000 // ms of the reader doing nothing
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   const calm = matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)') // no following on phones or reduced motion
 
@@ -288,29 +354,74 @@
     try { return { ...fallback, ...JSON.parse(store.getItem(key) ?? '{}') } } catch { return fallback }
   }
   const save = (store: Storage, key: string, v: object) => { try { store.setItem(key, JSON.stringify(v)) } catch {} }
+  const once = (cls: string, ms: number) => {
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls)
+    setTimeout(() => el.classList.remove(cls), ms)
+  }
   const clamp = (p: Pt): Pt => ({
     x: Math.min(Math.max(p.x, 4), innerWidth - SIZE - 4),
     y: Math.min(Math.max(p.y, 4), innerHeight - SIZE - 4),
   })
 
+  // ---- state ----
   const settings = load(localStorage, 'ringo', { on: true, follow: false, home: null as Pt | null })
   const park = () => clamp(settings.home ?? { x: innerWidth - SIZE - 24, y: innerHeight - SIZE - 24 })
   const pos = clamp(load(sessionStorage, 'ringo-pos', park()))
   // the cursor carries over from the last page (a fresh page knows nothing until the mouse moves)
   const mouse = load(sessionStorage, 'ringo-mouse', { x: -1, y: -1 })
   const vel = { x: 0, y: 0 }
-  let hovering = false, menuOpen = false, flying = false, raf = 0, idle = 0, freezeUntil = 0, last = 0, peak = 0
+  let hovering = false, menuOpen = false, flying = false, asleep = false, away = false
+  let raf = 0, last = 0, peak = 0, freezeUntil = 0, idleSince = performance.now(), nextHabit = performance.now() + 8000
   let press: { x: number; y: number; ox: number; oy: number; drag: boolean; trail: { t: number; x: number; y: number }[] } | null = null
   let trick: { t0: number; c: Pt; a0: number; r: number } | null = null
+  let wander: { to: Pt; back: Pt; stage: 'out' | 'look' | 'back' } | null = null
+  let shake = 0, shakeT = 0, shakeDir = { x: 0, y: 0 }, shaken = false
   const following = () => settings.follow && !calm.matches
+  const lostPage = el.dataset.lostpage !== undefined
 
-  const setMood = (m: string) => (el.dataset.mood = m)
-  const rest = () => setMood(hovering ? 'happy' : 'plain')
-  const busy = () => ['dizzy', 'loved'].includes(el.dataset.mood!)
-  const once = (cls: string, ms: number) => {
-    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls)
-    setTimeout(() => el.classList.remove(cls), ms)
+  // ---- moods: a small state machine ----
+  // Ringo shows one mood at a time.
+  //  - The BASE mood comes from the situation: asleep, lost, hovered, late at night, been idle a while.
+  //  - Reactions are PASSING moods on top of it. Each lasts a set time, then falls back to the base by itself.
+  //    A passing mood only replaces one of equal or lower priority, so dizzy can't be cut short by a pet.
+  const PASSING = { curious: 1, squint: 2, yawn: 2, happy: 3, joy: 4, surprised: 5, loved: 6, dizzy: 9 } as const
+  type Passing = keyof typeof PASSING
+  type Mood = Passing | 'plain' | 'sleepy' | 'tired' | 'asleep' | 'lost'
+  let passing: { mood: Passing; timer: number } | null = null
+  let pinned: Mood | null = null // dev panel only
+  let nightOverride: boolean | null = null // dev panel only
+  const night = () => nightOverride ?? new Date().getHours() < 5
+
+  function base(): Mood {
+    if (asleep) return 'asleep'
+    if (away || lostPage) return 'lost'
+    if (hovering || menuOpen) return 'happy'
+    if (night()) return 'tired'
+    if (performance.now() - idleSince > SLEEPY_AFTER) return 'sleepy'
+    return 'plain'
   }
+  function refresh() {
+    const m = pinned ?? passing?.mood ?? base()
+    if (el.dataset.mood !== m) el.dataset.mood = m
+  }
+  const mood = () => el.dataset.mood as Mood
+  /** Ask for a passing mood for `ms` (Infinity = until end()). Refused if something more important is showing. */
+  function want(m: Passing, ms: number, force = false) {
+    if (passing && !force && PASSING[m] < PASSING[passing.mood]) return false
+    if (passing) clearTimeout(passing.timer)
+    const timer = ms === Infinity ? 0 : window.setTimeout(() => { passing = null; refresh(); kick() }, ms)
+    passing = { mood: m, timer }
+    refresh()
+    return true
+  }
+  function end(...ms: Passing[]) {
+    if (!passing || !ms.includes(passing.mood)) return
+    clearTimeout(passing.timer)
+    passing = null
+    refresh(); kick()
+  }
+
+  // ---- drawing ----
   // lean into the motion, and stretch along it (squash across it)
   function render(v: Pt = { x: 0, y: 0 }) {
     const s = reduce.matches ? 0 : Math.min(Math.hypot(v.x, v.y) * 0.014, 0.22)
@@ -318,7 +429,13 @@
     const lean = Math.max(-12, Math.min(12, v.x * 1.2))
     el.style.transform = `translate(${pos.x}px, ${pos.y}px) rotate(${lean}deg) rotate(${a}deg) scale(${1 + s}, ${1 - s * 0.7}) rotate(${-a}deg)`
   }
-
+  // point the pupils at a spot on screen
+  function lookAt(p: Pt) {
+    const dx = p.x - (pos.x + SIZE / 2), dy = p.y - (pos.y + SIZE / 2)
+    const d = Math.hypot(dx, dy) || 1, k = Math.min(d / 60, 1) * 5
+    el.style.setProperty('--lx', `${(dx / d) * k}px`)
+    el.style.setProperty('--ly', `${(dy / d) * k * 0.8}px`)
+  }
   let sayTimer = 0
   function say(text: string, ms = 2200) {
     el.querySelector('.r-say')!.textContent = text
@@ -328,14 +445,9 @@
     sayTimer = window.setTimeout(() => el.classList.remove('saying'), ms)
   }
 
-  // surprised, frozen in place for a moment, then back to normal
-  function startle() {
-    setMood('surprised')
-    freezeUntil = performance.now() + 700
-    setTimeout(() => { if (el.dataset.mood === 'surprised') rest(); kick() }, 700)
-  }
-
+  // ---- movement ----
   function target(): Pt {
+    if (wander) return wander.stage === 'back' ? wander.back : wander.to
     if (!following()) return park()
     if (mouse.x < 0) return pos // new page: wait for the mouse instead of drifting to the corner
     const cx = pos.x + SIZE / 2, cy = pos.y + SIZE / 2
@@ -344,25 +456,29 @@
     return { x: mouse.x - (dx / d) * GAP - SIZE / 2, y: mouse.y - (dy / d) * GAP - SIZE / 2 }
   }
 
-  // landing after a throw: dizzy if it was a hard one, or it was shaken about first
+  // surprised, frozen in place for a moment, then carries on
+  function startle() {
+    want('surprised', 700)
+    freezeUntil = performance.now() + 700
+    setTimeout(kick, 720)
+  }
+
+  // landing after a throw (or a drop after a shake): dizzy if it was rough
   function land() {
     flying = false
     vel.x = vel.y = 0
     settings.home = { ...pos }
     save(localStorage, 'ringo', settings)
     once('squish', 450)
-    const dizzy = peak > 22 || shaken
-    shaken = false
-    shake = 0
-    if (dizzy) {
-      setMood('dizzy'); say('woah…', 1800)
-      setTimeout(() => { if (el.dataset.mood === 'dizzy') rest(); kick() }, 1800)
-    } else { setMood('happy'); setTimeout(rest, 900) }
-    peak = 0
+    if (peak > 22 || shaken) { want('dizzy', 1800, true); say('woah…', 1800) }
+    else want('happy', 900, true)
+    shaken = false; shake = 0; peak = 0
   }
 
+  // One loop does all the moving, and only while something moves. Each frame it picks ONE way to move:
+  // dragged (the drag handler moves him) > trick > thrown > spring toward target().
   function frame(now: number) {
-    if (press?.drag) { raf = 0; last = 0; return } // the drag handler moves Ringo itself
+    if (press?.drag) { raf = 0; last = 0; return }
     const f = last ? Math.min((now - last) / 16.67, 3) : 1 // frames elapsed, so 120 Hz screens move at the same speed
     last = now
     if (trick) {
@@ -372,7 +488,7 @@
       const prev = { ...pos }
       pos.x = trick.c.x + trick.r * Math.cos(a); pos.y = trick.c.y + trick.r * Math.sin(a)
       render({ x: (pos.x - prev.x) / f, y: (pos.y - prev.y) / f })
-      if (p >= 1) { trick = null; setMood('happy'); once('heart', 900); once('hop', 500); setTimeout(rest, 1200) }
+      if (p >= 1) { trick = null; want('joy', 1200, true); once('heart', 900); once('hop', 500) }
       raf = requestAnimationFrame(frame)
       return
     }
@@ -389,39 +505,88 @@
       if (Math.hypot(vel.x, vel.y) < 0.4) land()
       settled = false
     } else {
-      // a spring: overshoots a touch and wobbles to a stop
-      const still = hovering || press || menuOpen || now < freezeUntil || el.dataset.mood === 'dizzy'
+      // a spring: overshoots a touch and wobbles to a stop. Wandering is a slower, softer spring: a stroll.
+      const still = hovering || press || menuOpen || now < freezeUntil || mood() === 'dizzy'
       const t = still ? pos : target()
-      vel.x += (t.x - pos.x) * 0.045 * f; vel.y += (t.y - pos.y) * 0.045 * f
-      const d = 0.8 ** f
+      const k = wander ? 0.012 : 0.045, damp = wander ? 0.86 : 0.8
+      vel.x += (t.x - pos.x) * k * f; vel.y += (t.y - pos.y) * k * f
+      const d = damp ** f
       vel.x *= d; vel.y *= d
       pos.x += vel.x * f; pos.y += vel.y * f
+      if (wander && Math.hypot(vel.x, vel.y) > 0.3) lookAt({ x: pos.x + SIZE / 2 + vel.x * 40, y: pos.y + SIZE / 2 + vel.y * 40 }) // watch where he's going
       settled = Math.hypot(vel.x, vel.y) < 0.05 && Math.hypot(t.x - pos.x, t.y - pos.y) < 0.5
     }
     peak = Math.max(peak, Math.hypot(vel.x, vel.y))
     render(vel)
     // ponytail: the loop stops once Ringo settles; any mouse move, resize or action restarts it
-    if (settled) {
-      if (peak > 6 && !press) once('squish', 450) // a little landing squash after a long run
-      raf = 0; last = 0; peak = 0
-      render()
-    } else raf = requestAnimationFrame(frame)
+    if (!settled) { raf = requestAnimationFrame(frame); return }
+    if (peak > 6 && !press && !wander) once('squish', 450) // a little landing squash after a long run
+    raf = 0; last = 0; peak = 0
+    render()
+    if (wander?.stage === 'out') {
+      // arrived: have a look around, then stroll back
+      wander.stage = 'look'
+      once('glance', 1600)
+      setTimeout(() => { if (wander) { wander.stage = 'back'; kick() } }, 1800)
+    } else if (wander?.stage === 'back') wander = null
   }
-  const kick = () => { if (!raf && !el.hidden) raf = requestAnimationFrame(frame) }
+  function kick() { if (!raf && !el.hidden) raf = requestAnimationFrame(frame) }
 
-  function look() {
-    const dx = mouse.x - (pos.x + SIZE / 2), dy = mouse.y - (pos.y + SIZE / 2)
-    const d = Math.hypot(dx, dy) || 1, k = Math.min(d / 60, 1) * 5
-    el.style.setProperty('--lx', `${(dx / d) * k}px`)
-    el.style.setProperty('--ly', `${(dy / d) * k * 0.8}px`)
+  // ---- idle life ----
+  // the reader did something: reset the idle clock, wake him, stop any stroll
+  function activity() {
+    idleSince = performance.now()
+    nextHabit = Math.max(nextHabit, idleSince + HABITS_AFTER)
+    if (wander) { wander = null; kick() }
+    if (asleep) { asleep = false; startle() }
+    refresh()
   }
+  const busyNow = () => !!(press || trick || flying || menuOpen || passing || wander || hovering)
 
-  function wake() {
-    clearTimeout(idle)
-    if (el.dataset.mood === 'sleepy' || el.dataset.mood === 'lost') startle()
-    idle = window.setTimeout(() => setMood('sleepy'), 20000)
+  function yawn() { want('yawn', 1700) }
+  function glance() { once('glance', 1600) }
+  function bounce() { want('happy', 1000); once('hop', 500); setTimeout(() => once('hop', 500), 520) }
+  function stroll() {
+    if (reduce.matches) return glance()
+    const from = { ...pos }
+    const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 90
+    wander = { to: clamp({ x: from.x + Math.cos(a) * d, y: from.y + Math.sin(a) * d }), back: from, stage: 'out' }
+    kick()
   }
+  // every few quiet seconds, one small habit; sleepier at night or after a long quiet spell
+  function habit() {
+    nextHabit = performance.now() + 6000 + Math.random() * 9000
+    if (lostPage) return Math.random() < 0.5 ? stroll() : glance() // stays confused: no happy bounces or yawns
+    const r = Math.random(), drowsy = night() || mood() === 'sleepy'
+    if (r < (drowsy ? 0.35 : 0.12)) return yawn()
+    if (r < 0.6) return stroll()
+    if (r < 0.82) return glance()
+    bounce()
+  }
+  let nagged = false
+  try { nagged = !!sessionStorage.getItem('ringo-nagged') } catch {}
+  function tick() {
+    if (el.hidden || document.hidden || pinned) return
+    const now = performance.now(), quiet = now - idleSince
+    if (!asleep && quiet > ASLEEP_AFTER && !busyNow()) { asleep = true }
+    refresh()
+    if (asleep || busyNow() || quiet < HABITS_AFTER || now < nextHabit) return
+    if (night() && !nagged && quiet > 8000) {
+      nagged = true
+      try { sessionStorage.setItem('ringo-nagged', '1') } catch {}
+      yawn(); say('go sleep… exam tomorrow?', 3000)
+      nextHabit = now + 8000
+      return
+    }
+    habit()
+  }
+  setInterval(tick, 1000)
 
+  // blink at random, 2–6 s apart
+  const blink = () => { once('blink', 600); setTimeout(blink, 2000 + Math.random() * 4000) }
+  setTimeout(blink, 1500)
+
+  // ---- settings ----
   function apply() {
     el.hidden = !settings.on
     if (!settings.on) closeMenu()
@@ -431,10 +596,13 @@
     save(localStorage, 'ringo', settings)
     kick()
   }
+  onBox.addEventListener('change', () => { settings.on = onBox.checked; apply() })
+  followBox.addEventListener('change', () => { settings.follow = followBox.checked; apply() })
 
   // ---- ring menu ----
   function openMenu() {
     menuOpen = true
+    wander = null
     const cx = pos.x + SIZE / 2, cy = pos.y + SIZE / 2
     radial.style.transform = `translate(${cx}px, ${cy}px)`
     btn('stay').hidden = !following()
@@ -452,7 +620,7 @@
     radial.hidden = false
     void radial.offsetWidth
     radial.classList.add('open')
-    setMood('happy')
+    refresh()
     items[0]?.focus({ preventScroll: true })
   }
   function closeMenu() {
@@ -460,21 +628,19 @@
     menuOpen = false
     radial.classList.remove('open')
     setTimeout(() => { if (!menuOpen) radial.hidden = true }, 250)
-    rest(); kick()
+    refresh(); kick()
   }
-
   function doTrick() {
-    if (reduce.matches) { setMood('happy'); once('heart', 900); return }
+    if (reduce.matches) { want('joy', 1200); once('heart', 900); return }
     const r = 56
     // loop toward the middle of the screen so the circle stays on-screen
     const dx = innerWidth / 2 - pos.x, dy = innerHeight / 2 - pos.y, d = Math.hypot(dx, dy) || 1
     const c = { x: pos.x + (dx / d) * r, y: pos.y + (dy / d) * r }
+    wander = null
     trick = { t0: performance.now(), c, a0: Math.atan2(pos.y - c.y, pos.x - c.x), r }
-    setMood('surprised')
-    setTimeout(() => { if (trick) setMood('happy') }, 250)
+    want('joy', 1100, true)
     kick()
   }
-
   radial.addEventListener('click', (e) => {
     const act = (e.target as Element).closest<HTMLButtonElement>('.rr-btn')?.dataset.act
     if (!act) return
@@ -489,15 +655,13 @@
     if (menuOpen && !radial.contains(e.target as Node) && !el.contains(e.target as Node)) closeMenu()
   })
 
-  onBox.addEventListener('change', () => { settings.on = onBox.checked; apply() })
-  followBox.addEventListener('change', () => { settings.follow = followBox.checked; apply() })
-
-  // ---- drag, or press for the menu ----
+  // ---- drag, throw, or press for the menu ----
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || trick) return
     e.preventDefault()
     el.setPointerCapture(e.pointerId)
     flying = false
+    wander = null
     vel.x = vel.y = 0
     press = { x: e.clientX, y: e.clientY, ox: e.clientX - pos.x, oy: e.clientY - pos.y, drag: false, trail: [] }
   })
@@ -507,7 +671,7 @@
       press.drag = true
       closeMenu()
       el.classList.add('held')
-      setMood('surprised')
+      want('surprised', Infinity, true)
     }
     if (press.drag) {
       Object.assign(pos, clamp({ x: e.clientX - press.ox, y: e.clientY - press.oy }))
@@ -517,10 +681,7 @@
       shakeCheck(e.movementX, e.movementY, now)
     }
   })
-  // shaken hard while held: fast moves that keep changing direction build up, and calm down over time.
-  // ponytail: thresholds are guesses; raise SHAKE_DIZZY if it gets dizzy too easily
-  const SHAKE_DIZZY = 350
-  let shake = 0, shakeT = 0, shakeDir = { x: 0, y: 0 }, shaken = false
+  // shaken hard while held: fast moves that keep changing direction build up, and calm down over time
   function shakeCheck(mx: number, my: number, now: number) {
     const speed = Math.hypot(mx, my)
     if (!speed) return
@@ -529,7 +690,7 @@
     const turned = mx * shakeDir.x + my * shakeDir.y < 0 // more than 90° from the last move
     shakeDir = { x: mx, y: my }
     shake += speed * (turned ? 1 : 0.2)
-    if (shake > SHAKE_DIZZY && !shaken) { shaken = true; setMood('dizzy') }
+    if (shake > SHAKE_DIZZY && !shaken) { shaken = true; want('dizzy', Infinity, true) }
   }
   el.addEventListener('pointerup', () => {
     if (!press) return
@@ -538,82 +699,146 @@
     el.classList.remove('held')
     if (!drag) { if (menuOpen) closeMenu(); else openMenu(); return }
     // throw: release speed from the last ~90 ms of the drag
-    const a = trail[0], b = trail.at(-1)!
-    const dt = b && a ? b.t - a.t : 0
-    const v = dt > 0 ? { x: ((b.x - a.x) / dt) * 16.67, y: ((b.y - a.y) / dt) * 16.67 } : { x: 0, y: 0 }
+    const a = trail[0], b = trail.at(-1)
+    const dt = a && b ? b.t - a.t : 0
+    const v = a && b && dt > 0 ? { x: ((b.x - a.x) / dt) * 16.67, y: ((b.y - a.y) / dt) * 16.67 } : { x: 0, y: 0 }
     if (!reduce.matches && Math.hypot(v.x, v.y) > 8) {
       Object.assign(vel, { x: Math.max(-60, Math.min(60, v.x)), y: Math.max(-60, Math.min(60, v.y)) })
       flying = true
       peak = 0
-      if (!shaken) setMood('surprised')
       kick()
     } else if (shaken) land()
     else {
       settings.home = { ...pos }
       save(localStorage, 'ringo', settings)
       render()
-      setMood('happy'); once('hop', 500)
-      setTimeout(rest, 800)
+      want('happy', 800, true); once('hop', 500)
     }
   })
-  el.addEventListener('pointercancel', () => { press = null; shaken = false; shake = 0; el.classList.remove('held'); rest() })
-
-  // ---- watching the cursor ----
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return
-    mouse.x = e.clientX; mouse.y = e.clientY
-    look(); wake(); kick()
-  }, { passive: true })
-  document.documentElement.addEventListener('mouseleave', () => {
-    if (el.dataset.mood !== 'sleepy' && !press) setMood('lost')
+  el.addEventListener('pointercancel', () => {
+    press = null; shaken = false; shake = 0
+    el.classList.remove('held')
+    end('surprised', 'dizzy')
   })
-  addEventListener('resize', () => { Object.assign(pos, clamp(pos)); closeMenu(); kick() })
-
-  el.addEventListener('pointerenter', () => { hovering = true; if (!press && !menuOpen && !flying && !busy()) { setMood('happy'); once('squish', 450) } })
-  el.addEventListener('pointerleave', () => { hovering = false; if (!press && !menuOpen && !trick && !flying && !busy()) rest(); kick() })
 
   // ---- petting: rub the cursor back and forth over Ringo ----
-  let petDir = 0, petFlips: number[] = [], lastHeart = 0, petTimer = 0
+  let petDir = 0, petFlips: number[] = [], lastHeart = 0
   function petCheck(e: PointerEvent) {
-    if (e.pointerType === 'touch' || menuOpen || trick || flying || el.dataset.mood === 'dizzy') return
+    if (e.pointerType === 'touch' || menuOpen || trick || flying) return
     const dir = Math.sign(e.movementX), now = performance.now()
     if (!dir || dir === petDir) return
     petDir = dir
     petFlips = [...petFlips.filter((t) => now - t < 1000), now]
     if (petFlips.length < 4) return // four direction changes inside a second = a rub
-    setMood('loved')
-    if (now - lastHeart > 600) { lastHeart = now; once('heart', 900) }
-    clearTimeout(petTimer)
-    petTimer = window.setTimeout(() => { if (el.dataset.mood === 'loved') rest() }, 1200)
+    if (want('loved', 1200) && now - lastHeart > 600) { lastHeart = now; once('heart', 900) }
   }
 
-  // ---- the page ----
-  // hovering a link or button: curious
+  // ---- watching the reader ----
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return
+    mouse.x = e.clientX; mouse.y = e.clientY
+    if (away) { away = false; startle() }
+    if (!wander) lookAt(mouse)
+    activity(); kick()
+  }, { passive: true })
+  document.documentElement.addEventListener('mouseleave', () => {
+    if (press) return
+    away = true
+    refresh()
+  })
+  addEventListener('resize', () => { Object.assign(pos, clamp(pos)); closeMenu(); kick() })
+  addEventListener('keydown', activity)
+
+  el.addEventListener('pointerenter', () => {
+    hovering = true
+    refresh()
+    if (!press && !menuOpen && !flying && mood() === 'happy') once('squish', 450)
+  })
+  el.addEventListener('pointerleave', () => { hovering = false; refresh(); kick() })
+
+  // ---- reactions to the page ----
+  // hovering a link or button: pupils widen
   addEventListener('pointerover', (e) => {
     const t = e.target as Element
     el.classList.toggle('curious', !!t.closest?.('a, button, summary') && !el.contains(t) && !radial.contains(t))
   }, { passive: true })
 
+  // copying (the code-block copy button, or a normal copy): delighted
+  function copied() { want('joy', 1400); once('heart', 900); say('copied! ✦', 1300) }
+  document.addEventListener('copy', copied)
+  document.addEventListener('click', (e) => { if ((e.target as Element).closest?.('.copy-btn')) copied() })
+
+  // selecting text: curious, and looks at what you picked
+  let selTimer = 0
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(selTimer)
+    selTimer = window.setTimeout(() => {
+      const sel = getSelection()
+      if (!sel || sel.isCollapsed || sel.toString().trim().length < 3) return
+      const r = sel.getRangeAt(0).getBoundingClientRect()
+      lookAt({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+      want('curious', 1800)
+    }, 350)
+  })
+
+  // light/dark switch: squints at the light, yawns at the dark
+  new MutationObserver(() => {
+    if (el.hidden) return
+    activity()
+    if (document.documentElement.dataset.theme === 'light') { want('squint', 1600); say('bright!', 1400) }
+    else { want('yawn', 1700); say('cozy…', 1400) }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+
+  // scrolling fast: hangs on and wobbles
+  let lastScroll = { y: scrollY, t: performance.now() }
+  addEventListener('scroll', () => {
+    const now = performance.now(), speed = Math.abs(scrollY - lastScroll.y) / Math.max(now - lastScroll.t, 1)
+    lastScroll = { y: scrollY, t: now }
+    if (speed > 4 && !el.classList.contains('hang')) { want('surprised', 600); once('hang', 600) }
+  }, { passive: true })
+
   // reached the end of a post: cheer, once per page
+  function cheer() { want('joy', 2200); once('hop', 500); once('heart', 900); say('you finished it! ✦') }
   const lastBit = document.querySelector('article .prose > :last-child')
   if (lastBit) {
     const seen = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting || scrollY < 300 || el.hidden) return // short pages don't count
       seen.disconnect()
-      setMood('happy'); once('hop', 500); once('heart', 900)
-      say('you finished it! ✦')
-      setTimeout(() => { if (el.dataset.mood === 'happy') rest() }, 2200)
+      cheer()
     })
     seen.observe(lastBit)
   }
 
-  // blink at random, 2–6 s apart
-  const blink = () => { once('blink', 180); setTimeout(blink, 2000 + Math.random() * 4000) }
-  setTimeout(blink, 1500)
+  // returning visitor: a hello on the first page of each visit
+  function greet() {
+    const v = load(localStorage, 'ringo-visits', { count: 0, last: 0 })
+    const gap = Date.now() - v.last
+    v.count++; v.last = Date.now()
+    save(localStorage, 'ringo-visits', v)
+    const line = v.count === 1 ? "hi! i'm ringo ✦" : gap > 3 * 86_400_000 ? 'long time no see!' : 'back again!'
+    setTimeout(() => { want('joy', 1800); once('hop', 500); say(line) }, 1200)
+  }
+  try {
+    if (settings.on && !lostPage && !sessionStorage.getItem('ringo-greeted')) { sessionStorage.setItem('ringo-greeted', '1'); greet() }
+  } catch {}
+  if (lostPage && settings.on) setTimeout(() => say('where are we?', 2500), 900)
 
+  // ---- start ----
   addEventListener('pagehide', () => { save(sessionStorage, 'ringo-pos', pos); save(sessionStorage, 'ringo-mouse', mouse) })
   render()
   apply()
-  wake()
-  if (mouse.x >= 0) look()
+  refresh()
+  if (mouse.x >= 0) lookAt(mouse)
+
+  // the dev panel drives Ringo through this; it doesn't exist in the built site
+  if (import.meta.env.DEV) {
+    Object.assign(window, {
+      __ringo: {
+        moods: ['plain', 'happy', 'joy', 'loved', 'curious', 'surprised', 'lost', 'squint', 'sleepy', 'tired', 'yawn', 'asleep', 'dizzy'],
+        pin(m: Mood | null) { pinned = m; passing = null; el.classList.toggle('pinned', !!m); refresh() },
+        night(v: boolean | null) { nightOverride = v; refresh() },
+        say, trick: doTrick, stroll, yawn, bounce, glance, greet, cheer, copied,
+      },
+    })
+  }
 </script>

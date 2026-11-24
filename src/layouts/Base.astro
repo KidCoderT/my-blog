@@ -9,6 +9,8 @@ interface Props {
   description?: string
   /** set by .md pages that use `layout:` */
   frontmatter?: { title?: string; description?: string }
+  /** 404 page: Ringo is lost too */
+  lost?: boolean
 }
 
 const SITE = "T's Diary"
@@ -97,7 +99,7 @@ const isActive = (p: string) => (p === '' ? path === url('') : path.startsWith(u
       <slot />
     </main>
 
-    <Ringo />
+    <Ringo lost={props.lost} />
 
     <footer class="site-footer">
       <div class="wrap muted">
