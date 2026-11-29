@@ -108,6 +108,29 @@ const isActive = (p: string) => (p === '' ? path === url('') : path.startsWith(u
       </div>
     </footer>
 
+    <!-- ```mermaid blocks → diagrams. Mermaid only loads on pages that have one; if the CDN fails the code block stays -->
+    <script is:inline type="module">
+      const blocks = document.querySelectorAll('pre[data-language="mermaid"]')
+      if (blocks.length) {
+        const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs')
+        const els = [...blocks].map((pre) => {
+          const el = document.createElement('div')
+          el.className = 'mermaid-diagram'
+          el.dataset.src = pre.textContent
+          pre.replaceWith(el)
+          return el
+        })
+        const draw = async () => {
+          const dark = document.documentElement.dataset.theme === 'dark'
+          mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' })
+          for (const [i, el] of els.entries()) el.innerHTML = (await mermaid.render(`mermaid-${i}`, el.dataset.src)).svg
+        }
+        draw()
+        // redraw in the new colours when the theme toggle flips
+        new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+      }
+    </script>
+
     <script>
       const root = document.documentElement
       document.getElementById('theme-toggle')!.addEventListener('click', () => {

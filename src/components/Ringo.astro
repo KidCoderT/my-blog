@@ -1,7 +1,7 @@
 ---
 // Ringo, the blog's pet: a mint ring with eyes. Watches the cursor, blinks, has moods.
-// Drag or throw him; press him for a ring menu (stay / follow, trick, hide).
-// Settings (show, follow, home spot) live in localStorage, position in sessionStorage so he carries across pages.
+// Drag or throw him; press him for a ring menu (stay / follow / roam, trick, hide).
+// Settings (show, mode, home spot) live in localStorage, position in sessionStorage so he carries across pages.
 // the 404 page passes `lost`: the URL can't tell us (it's whatever address was mistyped)
 const { lost = false } = Astro.props
 // dev-only test panel. RingoDebug.astro is kept out of git, so this finds nothing in a clean checkout.
@@ -12,7 +12,11 @@ const Debug = import.meta.env.DEV
 
 <div id="ringo-menu" popover class="ringo-menu">
   <label><input type="checkbox" id="ringo-on" /> Show Ringo</label>
-  <label><input type="checkbox" id="ringo-follow" /> Follow the cursor</label>
+  <fieldset id="ringo-mode">
+    <label><input type="radio" name="ringo-mode" value="stay" /> Stay put</label>
+    <label id="ringo-follow-opt"><input type="radio" name="ringo-mode" value="follow" /> Follow the cursor</label>
+    <label><input type="radio" name="ringo-mode" value="roam" /> Roam around</label>
+  </fieldset>
 </div>
 
 <div id="ringo" class="ringo" data-mood="plain" data-lostpage={lost ? '' : undefined} hidden aria-hidden="true">
@@ -47,6 +51,7 @@ const Debug = import.meta.env.DEV
       </g>
     </g>
     <text class="r-pop" x="22" y="-30">♥</text>
+    <text class="r-note" x="-34" y="-28">♪</text>
     <text class="r-zzz" x="26" y="-28">z</text>
     <text class="r-q" x="24" y="-26">?</text>
     <text class="r-star" x="0" y="-40">✦</text>
@@ -66,6 +71,10 @@ const Debug = import.meta.env.DEV
   <button type="button" class="rr-btn" data-act="follow">
     <svg viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"></path></svg>
     <span>Follow</span>
+  </button>
+  <button type="button" class="rr-btn" data-act="roam">
+    <svg viewBox="0 0 24 24"><path d="M4 20c4 0 4-6 8-6s4-6 8-6"></path><circle cx="20" cy="5" r="1.5"></circle></svg>
+    <span>Roam</span>
   </button>
   <button type="button" class="rr-btn" data-act="trick">
     <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"></path><path d="M17 2v4h-4"></path></svg>
@@ -101,6 +110,8 @@ const Debug = import.meta.env.DEV
   }
   .ringo-menu input { accent-color: var(--accent); }
   .ringo-menu label:has(:disabled) { opacity: 0.5; cursor: default; }
+  .ringo-menu label[hidden] { display: none; }
+  .ringo-menu fieldset { margin: 0.35rem 0 0; padding: 0.35rem 0 0; border: 0; border-top: 1px solid var(--border); }
 
   .ringo {
     position: fixed;
@@ -191,8 +202,10 @@ const Debug = import.meta.env.DEV
   .ringo.pinned[data-mood='yawn'] .m-yawn, .ringo.pinned[data-mood='yawn'] .r-body { animation-iteration-count: infinite; } /* dev panel */
 
   /* pops: heart, z, ?, stars */
-  .r-pop, .r-zzz, .r-q { font: 700 18px var(--font-heading); opacity: 0; pointer-events: none; }
+  .r-pop, .r-zzz, .r-q, .r-note { font: 700 18px var(--font-heading); opacity: 0; pointer-events: none; }
   .r-pop { fill: #ff8a7a; }
+  .r-note { fill: var(--accent); }
+  .ringo.note .r-note { animation: r-pop 1.3s ease-out; }
   .r-zzz { fill: var(--text-muted); }
   .r-q { fill: var(--text); transform-box: fill-box; transform-origin: center; }
   [data-mood='asleep'] .r-zzz { animation: r-zzz 2s ease-in-out infinite; }
@@ -220,6 +233,10 @@ const Debug = import.meta.env.DEV
     100% { opacity: 1; transform: translate(-18px, 0) scale(1); }
   }
   @keyframes r-wobble { 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+
+  /* walking: a soft bob, one step at a time */
+  .ringo.walking .r-body { animation: r-step 0.46s ease-in-out infinite; }
+  @keyframes r-step { 50% { transform: translateY(-3px) scale(0.97, 1.03); } }
 
   /* one-off moves */
   .ringo.squish .r-body { animation: r-squish 0.45s var(--spring); }
@@ -339,7 +356,9 @@ const Debug = import.meta.env.DEV
   const el = document.getElementById('ringo')!
   const radial = document.getElementById('ringo-radial')!
   const onBox = document.getElementById('ringo-on') as HTMLInputElement
-  const followBox = document.getElementById('ringo-follow') as HTMLInputElement
+  const modeSet = document.getElementById('ringo-mode') as HTMLFieldSetElement
+  const modeBoxes = [...modeSet.querySelectorAll<HTMLInputElement>('input')]
+  const followOpt = document.getElementById('ringo-follow-opt')!
   const btn = (act: string) => radial.querySelector<HTMLButtonElement>(`[data-act="${act}"]`)!
   const SIZE = 64 // px
   const GAP = 100 // how far behind the cursor Ringo trails
@@ -347,7 +366,7 @@ const Debug = import.meta.env.DEV
   const SHAKE_DIZZY = 350 // ponytail: a guess; raise it if shaking makes him dizzy too easily
   const ASLEEP_AFTER = 35_000, SLEEPY_AFTER = 15_000, HABITS_AFTER = 5_000 // ms of the reader doing nothing
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-  const calm = matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)') // no following on phones or reduced motion
+  const touch = matchMedia('(pointer: coarse)') // phones: no cursor to follow
 
   type Pt = { x: number; y: number }
   const load = <T,>(store: Storage, key: string, fallback: T): T => {
@@ -364,7 +383,12 @@ const Debug = import.meta.env.DEV
   })
 
   // ---- state ----
-  const settings = load(localStorage, 'ringo', { on: true, follow: false, home: null as Pt | null })
+  type Mode = 'stay' | 'follow' | 'roam'
+  const settings = load(localStorage, 'ringo', { on: true, mode: 'stay' as Mode, home: null as Pt | null, follow: undefined as boolean | undefined })
+  if (settings.follow) settings.mode = 'follow' // older saves had follow: true/false
+  settings.follow = undefined
+  // the mode he actually uses: no following on phones (roams instead), and nothing but staying put with reduced motion
+  const mode = (): Mode => (reduce.matches ? 'stay' : settings.mode === 'follow' && touch.matches ? 'roam' : settings.mode)
   const park = () => clamp(settings.home ?? { x: innerWidth - SIZE - 24, y: innerHeight - SIZE - 24 })
   const pos = clamp(load(sessionStorage, 'ringo-pos', park()))
   // the cursor carries over from the last page (a fresh page knows nothing until the mouse moves)
@@ -374,9 +398,10 @@ const Debug = import.meta.env.DEV
   let raf = 0, last = 0, peak = 0, freezeUntil = 0, idleSince = performance.now(), nextHabit = performance.now() + 8000
   let press: { x: number; y: number; ox: number; oy: number; drag: boolean; trail: { t: number; x: number; y: number }[] } | null = null
   let trick: { t0: number; c: Pt; a0: number; r: number } | null = null
-  let wander: { to: Pt; back: Pt; stage: 'out' | 'look' | 'back' } | null = null
+  // a walk is a gentle curve from one spot to another; `done` runs on arrival
+  let walk: { from: Pt; to: Pt; ctrl: Pt; t0: number; dur: number; done?: () => void } | null = null
+  let planTimer = 0 // the one pending "what next" (stroll back, roam's next activity, waking from a nap)
   let shake = 0, shakeT = 0, shakeDir = { x: 0, y: 0 }, shaken = false
-  const following = () => settings.follow && !calm.matches
   const lostPage = el.dataset.lostpage !== undefined
 
   // ---- moods: a small state machine ----
@@ -397,7 +422,7 @@ const Debug = import.meta.env.DEV
     if (away || lostPage) return 'lost'
     if (hovering || menuOpen) return 'happy'
     if (night()) return 'tired'
-    if (performance.now() - idleSince > SLEEPY_AFTER) return 'sleepy'
+    if (mode() !== 'roam' && performance.now() - idleSince > SLEEPY_AFTER) return 'sleepy' // a roamer naps on his own schedule
     return 'plain'
   }
   function refresh() {
@@ -407,6 +432,7 @@ const Debug = import.meta.env.DEV
   const mood = () => el.dataset.mood as Mood
   /** Ask for a passing mood for `ms` (Infinity = until end()). Refused if something more important is showing. */
   function want(m: Passing, ms: number, force = false) {
+    if (asleep && !force) return false // asleep: little reactions don't flash over the sleeping face
     if (passing && !force && PASSING[m] < PASSING[passing.mood]) return false
     if (passing) clearTimeout(passing.timer)
     const timer = ms === Infinity ? 0 : window.setTimeout(() => { passing = null; refresh(); kick() }, ms)
@@ -447,8 +473,8 @@ const Debug = import.meta.env.DEV
 
   // ---- movement ----
   function target(): Pt {
-    if (wander) return wander.stage === 'back' ? wander.back : wander.to
-    if (!following()) return park()
+    if (mode() === 'roam') return pos // wherever he got to; walks move him, not the spring
+    if (mode() === 'stay') return park()
     if (mouse.x < 0) return pos // new page: wait for the mouse instead of drifting to the corner
     const cx = pos.x + SIZE / 2, cy = pos.y + SIZE / 2
     const dx = mouse.x - cx, dy = mouse.y - cy, d = Math.hypot(dx, dy) || 1
@@ -476,7 +502,7 @@ const Debug = import.meta.env.DEV
   }
 
   // One loop does all the moving, and only while something moves. Each frame it picks ONE way to move:
-  // dragged (the drag handler moves him) > trick > thrown > spring toward target().
+  // dragged (the drag handler moves him) > trick > walking > thrown > spring toward target().
   function frame(now: number) {
     if (press?.drag) { raf = 0; last = 0; return }
     const f = last ? Math.min((now - last) / 16.67, 3) : 1 // frames elapsed, so 120 Hz screens move at the same speed
@@ -492,6 +518,26 @@ const Debug = import.meta.env.DEV
       raf = requestAnimationFrame(frame)
       return
     }
+    if (walk) {
+      // along a soft curve, timed rather than sprung: sets off gently, ambles, slows down to arrive
+      const p = Math.max(0, Math.min((now - walk.t0) / walk.dur, 1)) // t0 is a beat ahead: a look, then off
+      const e = 0.5 - Math.cos(Math.PI * p) / 2
+      const u = 1 - e, prev = { ...pos }
+      Object.assign(pos, clamp({
+        x: u * u * walk.from.x + 2 * u * e * walk.ctrl.x + e * e * walk.to.x,
+        y: u * u * walk.from.y + 2 * u * e * walk.ctrl.y + e * e * walk.to.y,
+      }))
+      const v = { x: (pos.x - prev.x) / f, y: (pos.y - prev.y) / f }
+      render(v)
+      if (Math.hypot(v.x, v.y) > 0.15) lookAt({ x: pos.x + SIZE / 2 + v.x * 40, y: pos.y + SIZE / 2 + v.y * 40 }) // watch where he's going
+      if (p < 1) { raf = requestAnimationFrame(frame); return }
+      const done = walk.done
+      walk = null; raf = 0; last = 0
+      el.classList.remove('walking')
+      render()
+      done?.()
+      return
+    }
     let settled: boolean
     if (flying) {
       // thrown: glide with friction, bounce off the screen edges
@@ -505,43 +551,58 @@ const Debug = import.meta.env.DEV
       if (Math.hypot(vel.x, vel.y) < 0.4) land()
       settled = false
     } else {
-      // a spring: overshoots a touch and wobbles to a stop. Wandering is a slower, softer spring: a stroll.
+      // a spring: overshoots a touch and wobbles to a stop
       const still = hovering || press || menuOpen || now < freezeUntil || mood() === 'dizzy'
       const t = still ? pos : target()
-      const k = wander ? 0.012 : 0.045, damp = wander ? 0.86 : 0.8
-      vel.x += (t.x - pos.x) * k * f; vel.y += (t.y - pos.y) * k * f
-      const d = damp ** f
+      vel.x += (t.x - pos.x) * 0.045 * f; vel.y += (t.y - pos.y) * 0.045 * f
+      const d = 0.8 ** f
       vel.x *= d; vel.y *= d
       pos.x += vel.x * f; pos.y += vel.y * f
-      if (wander && Math.hypot(vel.x, vel.y) > 0.3) lookAt({ x: pos.x + SIZE / 2 + vel.x * 40, y: pos.y + SIZE / 2 + vel.y * 40 }) // watch where he's going
       settled = Math.hypot(vel.x, vel.y) < 0.05 && Math.hypot(t.x - pos.x, t.y - pos.y) < 0.5
     }
     peak = Math.max(peak, Math.hypot(vel.x, vel.y))
     render(vel)
     // ponytail: the loop stops once Ringo settles; any mouse move, resize or action restarts it
     if (!settled) { raf = requestAnimationFrame(frame); return }
-    if (peak > 6 && !press && !wander) once('squish', 450) // a little landing squash after a long run
+    if (peak > 6 && !press) once('squish', 450) // a little landing squash after a long run
     raf = 0; last = 0; peak = 0
     render()
-    if (wander?.stage === 'out') {
-      // arrived: have a look around, then stroll back
-      wander.stage = 'look'
-      once('glance', 1600)
-      setTimeout(() => { if (wander) { wander.stage = 'back'; kick() } }, 1800)
-    } else if (wander?.stage === 'back') wander = null
   }
   function kick() { if (!raf && !el.hidden) raf = requestAnimationFrame(frame) }
 
+  function walkTo(to: Pt, done?: () => void) {
+    const from = { ...pos }, dx = to.x - from.x, dy = to.y - from.y, d = Math.hypot(dx, dy)
+    if (d < 4) return done?.()
+    const bend = (Math.random() - 0.5) * 0.5 * d // a lazy curve, never quite a straight line
+    const ctrl = { x: (from.x + to.x) / 2 - (dy / d) * bend, y: (from.y + to.y) / 2 + (dx / d) * bend }
+    flying = false; vel.x = vel.y = 0
+    lookAt({ x: to.x + SIZE / 2, y: to.y + SIZE / 2 }) // eyes on where he's headed before setting off
+    walk = { from, to, ctrl, t0: performance.now() + 250, dur: Math.min(700 + d * 13, 9000), done } // ~75 px/s
+    el.classList.add('walking')
+    kick()
+  }
+  function later(ms: number, fn: () => void) { clearTimeout(planTimer); planTimer = window.setTimeout(fn, ms) }
+  // stop walking and drop whatever was planned next; a roamer picks something new after a breather
+  function stop() {
+    walk = null
+    el.classList.remove('walking')
+    clearTimeout(planTimer)
+    if (mode() === 'roam') later(3000, roam)
+  }
+
   // ---- idle life ----
-  // the reader did something: reset the idle clock, wake him, stop any stroll
+  // the reader did something: reset the idle clock, wake him, stop any stroll.
+  // A roamer is living his own life, so the reader moving about doesn't interrupt him.
   function activity() {
     idleSince = performance.now()
     nextHabit = Math.max(nextHabit, idleSince + HABITS_AFTER)
-    if (wander) { wander = null; kick() }
-    if (asleep) { asleep = false; startle() }
+    if (mode() !== 'roam') {
+      stop() // also drops a pending stroll back; the spring takes him home or after the cursor
+      if (asleep) { asleep = false; startle() }
+    }
     refresh()
   }
-  const busyNow = () => !!(press || trick || flying || menuOpen || passing || wander || hovering)
+  const busyNow = () => !!(press || trick || flying || menuOpen || passing || walk || hovering)
 
   function yawn() { want('yawn', 1700) }
   function glance() { once('glance', 1600) }
@@ -550,8 +611,8 @@ const Debug = import.meta.env.DEV
     if (reduce.matches) return glance()
     const from = { ...pos }
     const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 90
-    wander = { to: clamp({ x: from.x + Math.cos(a) * d, y: from.y + Math.sin(a) * d }), back: from, stage: 'out' }
-    kick()
+    // out a little way, have a look around, stroll back
+    walkTo(clamp({ x: from.x + Math.cos(a) * d, y: from.y + Math.sin(a) * d }), () => { glance(); later(1800, () => walkTo(from)) })
   }
   // every few quiet seconds, one small habit; sleepier at night or after a long quiet spell
   function habit() {
@@ -567,10 +628,10 @@ const Debug = import.meta.env.DEV
   try { nagged = !!sessionStorage.getItem('ringo-nagged') } catch {}
   function tick() {
     if (el.hidden || document.hidden || pinned) return
-    const now = performance.now(), quiet = now - idleSince
-    if (!asleep && quiet > ASLEEP_AFTER && !busyNow()) { asleep = true }
+    const now = performance.now(), quiet = now - idleSince, roaming = mode() === 'roam'
+    if (!roaming && !asleep && quiet > ASLEEP_AFTER && !busyNow()) { asleep = true }
     refresh()
-    if (asleep || busyNow() || quiet < HABITS_AFTER || now < nextHabit) return
+    if (roaming || asleep || busyNow() || quiet < HABITS_AFTER || now < nextHabit) return // roam() runs a roamer's day
     if (night() && !nagged && quiet > 8000) {
       nagged = true
       try { sessionStorage.setItem('ringo-nagged', '1') } catch {}
@@ -582,6 +643,85 @@ const Debug = import.meta.env.DEV
   }
   setInterval(tick, 1000)
 
+  // ---- roam: no home, no cursor to chase, just pottering about ----
+  // When one activity ends he picks the next: walk somewhere, chill, visit a link, nap, or peek at the cursor.
+  function roam() {
+    if (mode() !== 'roam' || el.hidden) return
+    if (asleep) return wake()
+    if (press || trick || flying || menuOpen || hovering || walk || mood() === 'dizzy') return later(1500, roam)
+    const rested = performance.now() - wokeAt < 60_000 // no dozing straight back off after waking up
+    const r = Math.random(), napOdds = rested ? 0 : night() ? 0.3 : 0.15
+    if (r < napOdds) return nap()
+    if (r < napOdds + 0.15 && visitLink()) return
+    if (r < 0.65) return walkTo(spot(), () => { glance(); later(1800 + Math.random() * 2500, roam) })
+    if (r < 0.95 || mouse.x < 0) return chill()
+    lookAt(mouse); want('curious', 1500); later(2500, roam) // what's the cursor up to?
+  }
+  // somewhere to walk to, off the text: the side margins on a wide screen, the bottom or an edge on a narrow one
+  function spot(): Pt {
+    const m = document.querySelector('main')?.getBoundingClientRect()
+    const top = 72, bottom = innerHeight - SIZE - 8
+    const y = top + Math.random() * Math.max(bottom - top, 0)
+    if (m && m.left > SIZE + 24) {
+      const room = Math.max(m.left - SIZE - 24, 0)
+      return clamp({ x: Math.random() < 0.5 ? 12 + Math.random() * room : m.right + 12 + Math.random() * room, y })
+    }
+    if (Math.random() < 0.6) return clamp({ x: Math.random() * innerWidth, y: bottom - Math.random() * 40 })
+    return clamp({ x: Math.random() < 0.5 ? 0 : innerWidth, y })
+  }
+  // sit a while: maybe hum, look around or bounce halfway through
+  function chill() {
+    const t = 4000 + Math.random() * 6000
+    if (Math.random() < 0.4) hum()
+    later(t / 2, () => { if (Math.random() < 0.6) glance(); else bounce(); later(t / 2, roam) })
+  }
+  function hum() { once('note', 1300); want('happy', 1300) }
+  // wander over to a link on screen and stare at it
+  function visitLink() {
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('main a[href]')].filter((a) => {
+      const r = a.getBoundingClientRect()
+      return r.width > 0 && r.top > 72 && r.bottom < innerHeight - 8
+    })
+    const a = links[Math.floor(Math.random() * links.length)]
+    if (!a) return false
+    const r = a.getBoundingClientRect(), right = r.right + 10 + SIZE < innerWidth
+    walkTo(clamp({ x: right ? r.right + 10 : r.left - SIZE - 10, y: r.top + r.height / 2 - SIZE / 2 }), () => {
+      const now = a.getBoundingClientRect() // the page may have scrolled on the way
+      lookAt({ x: now.left + now.width / 2, y: now.top + now.height / 2 })
+      want('curious', 2200)
+      later(2600, roam)
+    })
+    return true
+  }
+  // yawn, then sleep 10–25 s, then get up
+  function nap() {
+    want('yawn', 1700)
+    // drop off just before the yawn ends, so there's no flash of the normal face in between
+    later(1650, () => { asleep = true; end('yawn'); refresh(); later(10_000 + Math.random() * 15_000, () => wake()) })
+  }
+  let wokeAt = -Infinity
+  function wake(startled = false) {
+    asleep = false
+    wokeAt = performance.now()
+    if (startled) startle(); else want('yawn', 1700) // a big stretch on the way up
+    later(startled ? 1500 : 2200, roam)
+  }
+  // a roamer notices clicks and taps: often a look, now and then he goes over to see
+  addEventListener('pointerdown', (e) => {
+    if (mode() !== 'roam' || el.hidden || el.contains(e.target as Node) || radial.contains(e.target as Node)) return
+    const c = { x: pos.x + SIZE / 2, y: pos.y + SIZE / 2 }, p = { x: e.clientX, y: e.clientY }
+    const d = Math.hypot(p.x - c.x, p.y - c.y)
+    if (asleep) { if (d < 160) wake(true); return } // only a click right next to him wakes him
+    if (press || trick || flying || menuOpen || Math.random() > 0.4) return
+    lookAt(p); want('curious', 1200)
+    if (Math.random() < 0.38 && d > 120) {
+      const k = (d - 80) / d // stop a little short of it
+      walkTo(clamp({ x: c.x + (p.x - c.x) * k - SIZE / 2, y: c.y + (p.y - c.y) * k - SIZE / 2 }), () => {
+        lookAt(p); want('curious', 1800); later(2400, roam)
+      })
+    }
+  })
+
   // blink at random, 2–6 s apart
   const blink = () => { once('blink', 600); setTimeout(blink, 2000 + Math.random() * 4000) }
   setTimeout(blink, 1500)
@@ -591,22 +731,29 @@ const Debug = import.meta.env.DEV
     el.hidden = !settings.on
     if (!settings.on) closeMenu()
     onBox.checked = settings.on
-    followBox.checked = settings.follow
-    followBox.disabled = !settings.on
+    const shown = settings.mode === 'follow' && touch.matches ? 'roam' : settings.mode
+    modeBoxes.forEach((b) => (b.checked = b.value === shown))
+    modeSet.disabled = !settings.on
+    followOpt.hidden = touch.matches
     save(localStorage, 'ringo', settings)
+    if (mode() === 'roam') away = false
+    stop() // whatever he was up to belonged to the old mode
     kick()
   }
   onBox.addEventListener('change', () => { settings.on = onBox.checked; apply() })
-  followBox.addEventListener('change', () => { settings.follow = followBox.checked; apply() })
+  modeSet.addEventListener('change', (e) => { settings.mode = (e.target as HTMLInputElement).value as Mode; apply() })
 
   // ---- ring menu ----
   function openMenu() {
     menuOpen = true
-    wander = null
+    stop()
     const cx = pos.x + SIZE / 2, cy = pos.y + SIZE / 2
     radial.style.transform = `translate(${cx}px, ${cy}px)`
-    btn('stay').hidden = !following()
-    btn('follow').hidden = following() || calm.matches
+    // offer the modes he isn't in (follow needs a cursor; reduced motion only has stay)
+    const m = mode()
+    btn('stay').hidden = m === 'stay'
+    btn('follow').hidden = m === 'follow' || touch.matches || reduce.matches
+    btn('roam').hidden = m === 'roam' || reduce.matches
     const items = [...radial.querySelectorAll<HTMLButtonElement>('.rr-btn')].filter((b) => !b.hidden)
     // fan the options out toward the middle of the screen, so they stay on-screen in a corner
     const dx = innerWidth / 2 - cx, dy = innerHeight / 2 - cy
@@ -636,7 +783,7 @@ const Debug = import.meta.env.DEV
     // loop toward the middle of the screen so the circle stays on-screen
     const dx = innerWidth / 2 - pos.x, dy = innerHeight / 2 - pos.y, d = Math.hypot(dx, dy) || 1
     const c = { x: pos.x + (dx / d) * r, y: pos.y + (dy / d) * r }
-    wander = null
+    stop()
     trick = { t0: performance.now(), c, a0: Math.atan2(pos.y - c.y, pos.x - c.x), r }
     want('joy', 1100, true)
     kick()
@@ -645,8 +792,11 @@ const Debug = import.meta.env.DEV
     const act = (e.target as Element).closest<HTMLButtonElement>('.rr-btn')?.dataset.act
     if (!act) return
     closeMenu()
-    if (act === 'stay') { settings.follow = false; settings.home = { ...pos }; apply(); once('hop', 500) }
-    if (act === 'follow') { settings.follow = true; apply(); once('hop', 500) }
+    if (act === 'stay' || act === 'follow' || act === 'roam') {
+      settings.mode = act
+      if (act === 'stay') settings.home = { ...pos }
+      apply(); once('hop', 500)
+    }
     if (act === 'trick') doTrick()
     if (act === 'hide') { settings.on = false; apply() }
   })
@@ -661,7 +811,8 @@ const Debug = import.meta.env.DEV
     e.preventDefault()
     el.setPointerCapture(e.pointerId)
     flying = false
-    wander = null
+    stop()
+    if (asleep) { asleep = false; refresh() }
     vel.x = vel.y = 0
     press = { x: e.clientX, y: e.clientY, ox: e.clientX - pos.x, oy: e.clientY - pos.y, drag: false, trail: [] }
   })
@@ -738,11 +889,13 @@ const Debug = import.meta.env.DEV
     if (e.pointerType === 'touch') return
     mouse.x = e.clientX; mouse.y = e.clientY
     if (away) { away = false; startle() }
-    if (!wander) lookAt(mouse)
+    // a roamer only watches the cursor when it comes close
+    const near = Math.hypot(mouse.x - pos.x - SIZE / 2, mouse.y - pos.y - SIZE / 2) < 200
+    if (!walk && (mode() !== 'roam' || (near && !asleep))) lookAt(mouse)
     activity(); kick()
   }, { passive: true })
   document.documentElement.addEventListener('mouseleave', () => {
-    if (press) return
+    if (press || mode() === 'roam') return // a roamer isn't waiting on the cursor, so he doesn't miss it
     away = true
     refresh()
   })
@@ -751,6 +904,8 @@ const Debug = import.meta.env.DEV
 
   el.addEventListener('pointerenter', () => {
     hovering = true
+    if (walk) stop() // stops to say hi
+    if (asleep && mode() === 'roam') wake(true)
     refresh()
     if (!press && !menuOpen && !flying && mood() === 'happy') once('squish', 450)
   })
@@ -794,6 +949,7 @@ const Debug = import.meta.env.DEV
   addEventListener('scroll', () => {
     const now = performance.now(), speed = Math.abs(scrollY - lastScroll.y) / Math.max(now - lastScroll.t, 1)
     lastScroll = { y: scrollY, t: now }
+    if (mode() === 'roam') return // a roamer is off doing his own thing, not hanging onto the page
     if (speed > 4 && !el.classList.contains('hang')) { want('surprised', 600); once('hang', 600) }
   }, { passive: true })
 
@@ -837,7 +993,9 @@ const Debug = import.meta.env.DEV
         moods: ['plain', 'happy', 'joy', 'loved', 'curious', 'surprised', 'lost', 'squint', 'sleepy', 'tired', 'yawn', 'asleep', 'dizzy'],
         pin(m: Mood | null) { pinned = m; passing = null; el.classList.toggle('pinned', !!m); refresh() },
         night(v: boolean | null) { nightOverride = v; refresh() },
+        mode(m: Mode) { settings.mode = m; apply() },
         say, trick: doTrick, stroll, yawn, bounce, glance, greet, cheer, copied,
+        nap, hum, visit: visitLink, walk: () => walkTo(spot(), glance), next: roam,
       },
     })
   }
