@@ -8,42 +8,42 @@ tags:
   - learning
 ---
 
-I use neovim...
+I use Neovim...
 Not very professionally....
-But its fun. And ive gotten used to some of the keybindings
+But it's fun. And I've gotten used to some of the keybindings
 and they do genuinely feel fun.
 
-Recently (Today) my exams got over.
-And so i thought. Why not edit my neovim editor.
+Recently (today) my exams ended.
+And so I thought: why not edit my Neovim editor?
 For the past few months I had switched over to using
 [LazyVim](https://www.lazyvim.org/)
 And this editor... is genuinely SOOO good. It comes preset
-and a lot of really powerful features from the getgo without ANY worry
-or extra setup needed. The only setup i did was for me to have a few
-extra plugins for better markdown support and ... thats it!
-All the languages, all the editor support and all was handled Beautifully.
-Animated, fast, lot of features, buffers and SOOO much more
+with a lot of really powerful features from the get-go without ANY worry
+or extra setup needed. The only setup I did was for me to have a few
+extra plugins for better markdown support and ... that's it!
+All the languages, all the editor support and all was handled beautifully.
+Animated, fast, lots of features, buffers and SOOO much more
 
 But.
-It wasnt without its faults,
-LazyVim.... is bloated. And in a few cases i felt it was.. laggy.
+It wasn't without its faults,
+LazyVim.... is bloated. And in a few cases I felt it was.. laggy.
 And I VERY MUCH HATE lag.
 So I decided. I wanted to try to improve the setup.
-And that was by stripping LazyVim of all the not needed things.
-And on my quest i came across [NvChad](https://nvchad.com/).
-Uses Lazy as a package manager (Which is asynchronous and soo MUCH nicer)
-And it doesnt ship with all the bloat while still remaining pretty powerful.
+And that was by stripping LazyVim of all the things I didn't need.
+And on my quest I came across [NvChad](https://nvchad.com/).
+Uses Lazy as a package manager (which is asynchronous and so MUCH nicer)
+And it doesn't ship with all the bloat while still remaining pretty powerful.
 
-But... i didnt fully ditch LazyVim either.
+But... I didn't fully ditch LazyVim either.
 I kept BOTH. For fun.
 `lv` opens LazyVim, `chad` opens NvChad, and they live side by side in one repo:
 [KidCoderT/nvim.setup](https://github.com/KidCoderT/nvim.setup).
-NvChad is where i did all the tinkering (that cool dashboard!!).
-LazyVim just got a few small plugins on top, mostly the same ones i added to NvChad.
+NvChad is where I did all the tinkering (that cool dashboard!!).
+LazyVim just got a few small plugins on top, mostly the same ones I added to NvChad.
 
-So this blog mainly focuses on NvChad, because LazyVim i barely configured.
+So this blog mainly focuses on NvChad, because LazyVim I barely configured.
 NvChad is a great base (fast, good looking, and it already wires up LSP, completion, Telescope and themes),
-but i wanted a few more things:
+but I wanted a few more things:
 
 - a dashboard that shows my GitHub work (and a random Pokémon!!),
 - Claude Code running *inside* the editor, with diffs I can accept or reject,
@@ -51,7 +51,7 @@ but i wanted a few more things:
 - markdown + LaTeX preview for notes and math,
 - a few fixes for Windows quirks and plugins that changed upstream.
 
-And here's how it looks (i use it in the herdr gui with the pixel-tui layout):
+And here's how it looks (I use it in the herdr GUI with the pixel-tui layout):
 
 ![[nvchad-2.png|NvChad dashboard with the NEOVIM header, shortcuts, recent files, projects and an Axew sprite]]
 ![[nvchad-3.png|The dashboard with an Escavalier sprite and live GitHub issue and PR sections]]
@@ -1467,7 +1467,7 @@ vim.env.PYTHONIOENCODING = "utf-8"
 
 NvChad gave me a solid, good-looking base. Most of my changes are about turning the editor into a place where I can see my GitHub work at a glance, talk to an agent without switching windows, and review its diffs like any other code. The rest is fixing things that changed upstream (treesitter `main`, snacks vs. tabufline) and getting keys to work on Windows.
 
-And LazyVim is still there one command away. `lv` when i just want everything to work, `chad` when i want to tinker. Keeping both costs nothing, since each one has its own config and data folder.
+And LazyVim is still there one command away. `lv` when I just want everything to work, `chad` when I want to tinker. Keeping both costs nothing, since each one has its own config and data folder.
 
 If you want to borrow something, the dashboard (`dashboard.lua` + `pokemon.lua`) and the `ai.lua` spec are the most self-contained pieces. Drop them into your own `lua/plugins/` and go. Everything is in [KidCoderT/nvim.setup](https://github.com/KidCoderT/nvim.setup).
 

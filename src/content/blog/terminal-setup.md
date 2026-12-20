@@ -10,14 +10,14 @@ Alright. So here's the deal. I'm a dev. You're most likely a dev too, or you wan
 ![[example-of-herdr-with-nvim.png|herdr with LazyVim open in one pane and a file tree on the side]]
 ![[example-of-herdr-claude.png|herdr running Claude Code in one pane and a shell in another]]
 
-Lets begin by answering: Why is it so good?
+Let's begin by answering: Why is it so good?
 
 - **Linux commands on Windows.** `ls`, `grep`, `cat`, all of it.
 - **Agent sessions get saved.** Close the window, come back later, everything is still there.
 - **Neovim that's as good as VS Code**, for a fraction of the RAM.
 - **All my coding agents in one place.** Claude, Codex, opencode, pi, qwen, you name it.
 
-Shoutout to the upperclassman who put me on to these tools (Thanks Patrick for the Herdr Suggestion). But getting them to work *together* on Windows was a LOT more work than I expected though, and I learned a lot along the way. So this post is half setup guide, half "here's everything that broke" and 10% the cool stuff you learn along the way!
+Shoutout to the upperclassman who put me on to these tools (Thanks Patrick for the herdr suggestion). But getting them to work *together* on Windows was a LOT more work than I expected, and I learned a lot along the way. So this post is half setup guide, half "here's everything that broke" and 10% the cool stuff you learn along the way!
 
 ## The pieces
 
@@ -29,7 +29,7 @@ Quick thing first, because it explains every bug later. A **terminal** and a **s
 Now the three tools:
 
 - **Cmder** isn't a shell either. It's a *bundle*: plain old `cmd.exe`, plus **clink** (which gives it bash-style history, tab completion and that `λ` prompt), plus Git's Unix tools like `ls`. A startup script called `init.bat` glues it all together. So "running Cmder" really just means "start `cmd.exe` and run `init.bat`".
-- **herdr** is a workspace manager for your terminal, kind of like tmux (even though ive never used it, tmux is pretty famous). A background server owns all your panes, which is why sessions survive when you close the window. It also tracks your coding agents in a sidebar.
+- **herdr** is a workspace manager for your terminal, kind of like tmux (even though I've never used it, tmux is pretty famous). A background server owns all your panes, which is why sessions survive when you close the window. It also tracks your coding agents in a sidebar.
 - **LazyVim** is a Neovim config that turns it into a full IDE out of the box.
 
 ## Step 1: Install Cmder
@@ -94,11 +94,11 @@ auto_switch = false
 
 The important line is `default_shell`. We swap PowerShell for plain `cmd.exe`, and then sneak Cmder in through the back door (next step).
 
-Why not just paste the Windows Terminal command line here? I tried that first. But `default_shell` takes **one program path, no arguments**. herdr hands the whole string to Windows as the name of a program, so Windows goes looking for a program literally called `cmd.exe /k %CMDER_ROOT%\...` and obviously can't find it. This is a flaw in the herdr program itself that they have made it this way. Maybe next time ill try to fix the source code 😂 but for now we will work around this problem. We are going to cheat a bit.
+Why not just paste the Windows Terminal command line here? I tried that first. But `default_shell` takes **one program path, no arguments**. herdr hands the whole string to Windows as the name of a program, so Windows goes looking for a program literally called `cmd.exe /k %CMDER_ROOT%\...` and obviously can't find it. This is a flaw in herdr itself. Maybe next time I'll try to fix the source code 😂 but for now we will work around this problem. We are going to cheat a bit.
 
 ### 2. `herdr_autorun.cmd`
 
-`cmd.exe` has a little-known registry setting called **AutoRun**: a command that runs every time `cmd` starts. We direct it this script, (for ease of use) saved in the same folder as `%APPDATA%\herdr\herdr_autorun.cmd`
+`cmd.exe` has a little-known registry setting called **AutoRun**: a command that runs every time `cmd` starts. We point it to this script, saved (for ease of use) in the same folder, as `%APPDATA%\herdr\herdr_autorun.cmd`:
 
 ```bat
 @echo off
@@ -135,12 +135,12 @@ Run this once:
 reg add "HKCU\Software\Microsoft\Command Processor" /v AutoRun /t REG_EXPAND_SZ /d "if defined HERDR_PANE_ID call %APPDATA%\herdr\herdr_autorun.cmd" /f
 ```
 
-The good news: this only runs when `HERDR_PANE_ID` exists, and that's only set inside herdr (basicaly only run when its detected inside herdr). Your normal `cmd` stays completely untouched.
+The good news: this only runs when `HERDR_PANE_ID` exists, and that's only set inside herdr (basically, it only runs inside herdr). Your normal `cmd` stays completely untouched.
 
 ### 4. `herdr_cwd.lua`
 
-So another problem that occured in this setup was when you open herdr and play around and then close and then reopen, the terminal does not always open in the right path, and god forbid you had an agent open, cause then the agent is opened in the user profile COMPLETELY wrong. So to fix that we add this file.
-Without this, you `cd` somewhere and herdr still thinks you're in your home folder. Then new panes open in the wrong place and the workspace names are wrong. Create `%CMDER_ROOT%\config\herdr_cwd.lua` Its a setting for cmder to take a prompt input (The setup commands that herdr stores for its session) and run it properly without breaking
+Another problem that occurred in this setup: when you open herdr, play around, close it and then reopen it, the terminal does not always open in the right path. And god forbid you had an agent open, cause then the agent opens in your user profile. COMPLETELY wrong. So to fix that we add this file.
+Without this, you `cd` somewhere and herdr still thinks you're in your home folder. Then new panes open in the wrong place and the workspace names are wrong. Create `%CMDER_ROOT%\config\herdr_cwd.lua`. It's a setting for Cmder to take a prompt input (the setup commands that herdr stores for its session) and run it properly without breaking:
 
 ```lua
 if os.getenv("HERDR_ENV") then
@@ -155,7 +155,7 @@ Every time the prompt shows up, this quietly tells herdr "hey, I'm in `C:\whatev
 
 ### Bonus: make the λ visible
 
-Last fix. Inside herdr my `λ` not at all shown. And python virtual environments as well were invisible. Cmder draws it in *bold black*. Windows Terminal turns bold black into gray, but herdr doesn't, so it's black on black. In `%CMDER_ROOT%\config\cmder_prompt_config.lua`, change one line:
+Last fix. Inside herdr my `λ` didn't show up at all, and Python virtual environments were invisible too. Cmder draws it in *bold black*. Windows Terminal turns bold black into gray, but herdr doesn't, so it's black on black. In `%CMDER_ROOT%\config\cmder_prompt_config.lua`, change one line:
 
 ```lua
 lamb_color = "\x1b[90m" -- bright black, i.e. gray everywhere
@@ -210,4 +210,4 @@ Fun detail: clink can already send the ConEmu version of this (`OSC 9;9`), but o
 One last tip: install [LazyVim](https://www.lazyvim.org/) on top of all this and you basically have a whole IDE in your terminal. Enjoy!
 
 
-> PS: This was my first tech blog that I made. I hope you liked it, if you have any suggestions do share, I would love to hear them
+> PS: This was my first tech blog. I hope you liked it! If you have any suggestions, do share, I would love to hear them.

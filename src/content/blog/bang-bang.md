@@ -12,7 +12,7 @@ tags:
 
 Winter Break! After 4 months in Singapore, I'm back home. And what better way to kill time than to make a game! And just my luck, [NUS Game Dev Group](https://nusgdg.itch.io/) hosted a hackathon! The annual [GameCraft](https://itch.io/jam/nusgdg-gamecraft-2026). It ran from 5th to 12th December... and I only started on the 10th.
 
-The theme was **Bang**. I wanted slow-mo (Superhot vibes) and I wanted trickshots like the ones in Devil May Cry.
+The theme was **Bang**. I wanted slow-mo (Superhot vibes) and I wanted trick shots like the ones in Devil May Cry.
 
 Idea 1: a puzzle game where you shoot, rebound, and try to get a bullet to kill something with cool tricks. But it was buggy and not really fun. So I scrapped it.
 
