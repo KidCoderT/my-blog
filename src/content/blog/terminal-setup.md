@@ -17,7 +17,7 @@ Lets begin by answering: Why is it so good?
 - **Neovim that's as good as VS Code**, for a fraction of the RAM.
 - **All my coding agents in one place.** Claude, Codex, opencode, pi, qwen, you name it.
 
-Shoutout to the upperclassman who put me on to these tools (Thanks Patrick for the Herdr Suggestion). But getting them to work *together* on Windows was a shit ton of more work than I expected though, and I learned a lot along the way. So this post is half setup guide, half "here's everything that broke" and 10% the cool stuff you learn along the way!
+Shoutout to the upperclassman who put me on to these tools (Thanks Patrick for the Herdr Suggestion). But getting them to work *together* on Windows was a LOT more work than I expected though, and I learned a lot along the way. So this post is half setup guide, half "here's everything that broke" and 10% the cool stuff you learn along the way!
 
 ## The pieces
 

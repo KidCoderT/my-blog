@@ -375,7 +375,7 @@ Same as the resume: it has to be **tailored**. Your message needs to be **specif
 
 > The sad thing..... It's unavoidable.\
 > This world works on attention.\
-> It doesn't give a shit how skilled you are unless you tell it to others.\
+> It doesn't care how skilled you are unless you tell it to others.\
 > And LinkedIn is what people use as an accountability tool.\
 > Develop it well and you can improve your odds.
 

@@ -94,11 +94,11 @@ Every one of these came from actually playing the thing:
 
 Sadly.... I couldn't make it. To get the game judged you needed at least one teammate to be in SG... and I went solo.... sooooooooo yeah. No win. But I learnt some valuable lessons.
 
-1. Read the damn fine print.... (I was really hoping to win)
+1. Read the fine print.... (I was really hoping to win)
 2. Hot take: Godot vs Unity..... I think for game development, especially 2D, game engines might be overrated. No Godot, no Unity. Just Go + Ebitengine, ~95 fps in the browser, and a full game with 10 levels in 3 days.
 
 ## Try it!
 
-You can play it in your browser here: **[Bang Bang on itch.io](LINK-HERE)**. It plays best with a mouse, but if ur some crazy touchpad warrior (🫡) hold Space/Shift for slow-mo instead of right click.
+You can play it in your browser here: **[Bang Bang on itch.io](https://kidcodert.itch.io/bang-bang)**. It plays best with a mouse, but if ur some crazy touchpad warrior (🫡) hold Space/Shift for slow-mo instead of right click.
 
 If you play it, tell me your fastest **Hard** run, and your best trick shot. I wanna see them!!!
