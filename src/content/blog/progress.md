@@ -4,7 +4,6 @@ description: Live, Love, Learn and forgive
 date: 19-10-2026
 tags: [vlog, writing]
 ---
-
 # Taken from my Insta Stories
 
 Another 1 am rant. Honestly I do believe. Words have power. What you say matters. If you have the courage to put words out, its the first step to real change. I finally feel alive again. I've got a crazy project almost finished, 3 more project ideas in my head, a mini setup improvment I made on windows, a shit ton of fear for exams that are approaching, a new addiction to the unethical song and a more peaceful heart.
