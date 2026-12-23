@@ -22,6 +22,10 @@ The final game I made: you play a square war veteran in a wheelchair, and the on
 
 It's called **Bang Bang**, and I'm honestly SO proud of this one.
 
+Here's the trailer (turn the sound on!):
+
+<video controls playsinline preload="none" width="1280" height="720" poster="/my-blog/bang-bang-poster.jpg" src="/my-blog/bang-bang.mp4" aria-label="Bang Bang trailer: Carton rolls, flies and trick-shots his way around with shotgun recoil"></video>
+
 ![[bang-bang-trickshot.gif|Catching a sniper's bullet in slow motion and sending it straight back at him]]
 
 That's the trick shot. Hold slow-mo, catch the sniper's bullet in mid-air, and post it right back to him. When this worked for the first time I literally shouted in my room HAHA.
